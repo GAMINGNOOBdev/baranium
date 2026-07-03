@@ -79,7 +79,7 @@ typedef struct baranium_source_token
 
 /**
  * @brief Get the string representation of a token type
- * 
+ *
  * @param type The token type
  * @return The string representation of a token type
  */

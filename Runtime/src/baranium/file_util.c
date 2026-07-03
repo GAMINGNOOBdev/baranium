@@ -149,7 +149,7 @@ void baranium_file_util_iterate_directory(const char* tmppath, int mask, baraniu
                 baranium_file_util_iterate_directory(stringf("%s/%s", path, entry->d_name), mask, callback);
             else
                 callback(entry->d_name);
-            
+
             continue;
         }
 

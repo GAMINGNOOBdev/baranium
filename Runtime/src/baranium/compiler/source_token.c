@@ -253,7 +253,7 @@ check_free_space:
     obj->count += other->count;
 
     free(other->data);
-    memset(other, 0, sizeof(baranium_source_token_list));   
+    memset(other, 0, sizeof(baranium_source_token_list));
 }
 
 void baranium_source_token_list_pop_token(baranium_source_token_list* obj)

@@ -16,7 +16,7 @@ typedef struct baranium_preprocessor_define_list
 {
     size_t count;
     size_t buffer_size;
-    
+
     index_t* hashes;
     baranium_source_token_list* replacements;
 } baranium_preprocessor_define_list;
@@ -282,7 +282,7 @@ const char* baranium_preprocessor_search_include_path(const char* file)
         for (size_t i = 0; i < directory_contents.count; i++)
         {
             const char* filename = directory_contents.strings[i];
-            if (strcmp(filename, file) == 0 || strcmp(filename, stringf("%s.bgs", file)) == 0 || strcmp(filename, stringf("%s.ib", file)) == 0)
+            if (strcmp(filename, file) == 0 || strcmp(filename, stringf("%s.bar", file)) == 0 || strcmp(filename, stringf("%s.bgs", file)) == 0 || strcmp(filename, stringf("%s.ib", file)) == 0)
             {
                 const char* result = stringf("%s/%s", include_path, filename);
                 baranium_string_list_dispose(&directory_contents);

@@ -28,6 +28,7 @@ typedef struct
     baranium_token_list parameters; // should only contain baranium_variable_token type objects
     baranium_source_token_list inner_tokens;
     baranium_token_list tokens;
+    void* parent;
 } baranium_function_token;
 
 BARANIUMAPI void baranium_function_token_init(baranium_function_token* function);

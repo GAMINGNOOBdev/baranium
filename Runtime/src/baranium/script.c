@@ -88,7 +88,7 @@ void baranium_script_append_name_table_entry(baranium_script* script, baranium_s
 {
     if (script == NULL || entry == NULL)
         return;
-    
+
     if (script->nametable.entries == NULL)
     {
         script->nametable.buffer_size += BARANIUM_SCRIPT_NAME_TABLE_BUFFER_SIZE;
@@ -264,7 +264,7 @@ baranium_script_section* baranium_script_get_section_by_id_and_type(baranium_scr
 {
     if (script == NULL || type == BARANIUM_SCRIPT_SECTION_TYPE_INVALID || id == BARANIUM_INVALID_INDEX)
         return NULL;
-    
+
     for (uint64_t i = 0; i < script->header.section_count; i++)
     {
         baranium_script_section current = script->sections[i];
@@ -300,7 +300,7 @@ char* baranium_script_get_name_of(baranium_script* script, index_t id)
 {
     if (script == NULL || id == BARANIUM_INVALID_INDEX)
         return NULL;
-    
+
     for (uint64_t i = 0; i < script->nametable.name_count; i++)
     {
         baranium_script_name_table_entry current = script->nametable.entries[i];

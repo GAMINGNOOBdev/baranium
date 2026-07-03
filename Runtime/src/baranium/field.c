@@ -43,7 +43,7 @@ baranium_value_t baranium_field_get_value(baranium_field* field, baranium_variab
 {
     if (field == NULL || outputType == BARANIUM_VARIABLE_TYPE_INVALID || outputType == BARANIUM_VARIABLE_TYPE_VOID)
         return (baranium_value_t){0};
-    
+
     if (field->type == outputType)
         return field->value;
 

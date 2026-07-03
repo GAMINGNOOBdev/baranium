@@ -47,7 +47,7 @@ BARANIUMAPI void baranium_loop_token_parse(baranium_loop_token* loop, baranium_t
 
 /**
 * @brief Set the type of a loop by identifying it from a source token
-* 
+*
 * @param loop The loop token that will get the identified type
 * @param loop_identifier The token that will be used to identify the loop type
 */

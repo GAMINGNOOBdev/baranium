@@ -18,11 +18,11 @@ extern "C" {
 #include <stdint.h>
 
 // since fields are a little different than
-// variables we have a seperate class for them,
+// variables we have a seperate struct for them,
 // but they technically have the same
-// functionality, except that fields can be set
-// from outside the program while variables can't
-// AND SHOULDN'T ;)
+// functionality, except that fields have to be
+// in global scope and can be set from outside
+// the program while variables can't AND SHOULDN'T ;)
 typedef struct
 {
     baranium_token base;

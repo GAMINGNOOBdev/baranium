@@ -737,8 +737,7 @@ void baranium_abstract_syntax_tree_init(void)
     /////////////////////////
 
     baranium_abstract_syntax_tree_register_postfix(BARANIUM_SOURCE_TOKEN_TYPE_PLUSPLUS, BARANIUM_BINDING_POWER_POSTFIX, baranium_ast_postfix_operator_parser);
-    baranium_abstract_syntax_tree_register_postfix(BARANIUM_SOURCE_TOKEN_TYPE_MINUSMINUS, BARANIUM_BINDING_POWER_POSTFIX, baranium_ast_postfix_operator_parser);    
-
+    baranium_abstract_syntax_tree_register_postfix(BARANIUM_SOURCE_TOKEN_TYPE_MINUSMINUS, BARANIUM_BINDING_POWER_POSTFIX, baranium_ast_postfix_operator_parser);
 }
 
 void baranium_abstract_syntax_tree_dispose(void)

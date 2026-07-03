@@ -27,7 +27,7 @@ baranium_compiled_variable* baranium_compiled_variable_pop_from_stack(bcpu* cpu)
         return NULL;
 
     memset(result, 0, sizeof(baranium_compiled_variable));
-    
+
     baranium_compiled_variable_pop_from_stack_into_variable(cpu, result);
 
     return result;
@@ -351,7 +351,7 @@ uint8_t string_is_number(const char* str)
     {
         decimalPlaces*=10;
         string_to_num_float_tmp*=10;
-        string_to_num_float_tmp += c-'0'; 
+        string_to_num_float_tmp += c-'0';
     }
     string_to_num_float_tmp /= decimalPlaces;
     string_to_num_float_tmp += string_to_num_tmp;
@@ -889,7 +889,7 @@ void baranium_compiled_variable_convert_to_type(baranium_compiled_variable* var,
 {
     if (targetType == BARANIUM_VARIABLE_TYPE_INVALID || targetType == BARANIUM_VARIABLE_TYPE_VOID)
         return;
-    
+
     if (targetType == var->type)
         return;
 
@@ -954,13 +954,13 @@ void baranium_compiled_variable_combine(baranium_compiled_variable* lhs, baraniu
     baranium_variable_type_t resultType = type;
     if (type == BARANIUM_VARIABLE_TYPE_INVALID || type == BARANIUM_VARIABLE_TYPE_VOID)
         resultType = lhs->type;
-    
+
     if (lhs->type == BARANIUM_VARIABLE_TYPE_STRING || rhs->type == BARANIUM_VARIABLE_TYPE_STRING)
         resultType = BARANIUM_VARIABLE_TYPE_STRING;
-    
+
     if (resultType == BARANIUM_VARIABLE_TYPE_INVALID || resultType == BARANIUM_VARIABLE_TYPE_VOID)
         return;
-    
+
     if (operation != BARANIUM_VARIABLE_OPERATION_ADD && resultType == BARANIUM_VARIABLE_TYPE_STRING) // also special case
     {
         LOGERROR("Strings can only be combined using '+'");

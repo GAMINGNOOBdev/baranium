@@ -135,22 +135,22 @@ BARANIUMAPI void baranium_string_map_dispose(baranium_string_map* map);
 
 /**
  * @brief Get the  index of a specific `delim` inside `str`(-1 if not found)
-*/ 
+*/
 BARANIUMAPI int stridx(const char* string, char delim);
 
 /**
  * @brief Get the  index of a specific char that is NOT `delim` inside `str`(-1 if not found)
-*/ 
+*/
 BARANIUMAPI int stridxnot(const char* string, char delim);
 
 /**
  * @brief Get the last index of a specific `delim` inside `str`(-1 if not found)
-*/ 
+*/
 BARANIUMAPI int stridxlast(const char* string, char delim);
 
 /**
  * @brief Get the last index of a specific char that is NOT `delim` inside `str`(-1 if not found)
-*/ 
+*/
 BARANIUMAPI int stridxnotlast(const char* string, char delim);
 
 /**

@@ -75,35 +75,35 @@ extern baranium_special_character baranium_special_operation_characters[];
 
 /**
  * @brief Checks if the given token is an internal type
- * 
+ *
  * @param token The token that will be checked
 */
 BARANIUMAPI uint8_t baranium_is_internal_type(baranium_source_token token);
 
 /**
  * @brief Checks if the given string is a keyword
- * 
+ *
  * @param string The string that will be checked if it is a keyword
- * 
+ *
  * @returns -1 if not a keyword, else it will return the index of it
 */
 BARANIUMAPI int baranium_is_keyword(const char* string);
 
 /**
  * @brief Checks if the given characters `a` and `b` make up a special operator
- * 
+ *
  * @param a The first character of the operator
  * @param b The second character of the operator
- * 
+ *
  * @returns -1 if not a special operator, else an index to the special operator in the list
 */
 BARANIUMAPI int baranium_is_special_operator(char a, char b);
 
 /**
  * @brief Checks if the given character `c` is a special character
- * 
+ *
  * @param c The character that will be checked
- * 
+ *
  * @returns -1 if not a special character, else an index to the special character in the list
 */
 BARANIUMAPI int baranium_is_special_char(char c);

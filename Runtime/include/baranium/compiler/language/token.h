@@ -30,9 +30,9 @@ typedef uint8_t baranium_token_type_t;
 
 /**
  * @brief Get the string representation of a token type
- * 
+ *
  * @param type The token type that will be "stringified"
- * 
+ *
  * @return The string representation of `type`
 */
 BARANIUMAPI const char* baranium_token_type_to_string(baranium_token_type_t type);

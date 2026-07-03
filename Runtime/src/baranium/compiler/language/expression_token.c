@@ -136,7 +136,7 @@ void baranium_expression_token_identify(baranium_expression_token* expression, b
 {
     if (expression->inner_tokens.count == 0)
         return;
-    
+
     expression->ast = baranium_abstract_syntax_tree_parse(&expression->inner_tokens);
     expression->expression_type = BARANIUM_EXPRESSION_TYPE_INVALID;
     baranium_abstract_syntax_tree_node* rootNode = expression->ast;

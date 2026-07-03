@@ -67,7 +67,7 @@ void baranium_if_else_token_parse(baranium_if_else_token* ifelsetoken, baranium_
             baranium_token_parser_parse_field(&index, token, &ifelsetoken->inner_tokens, &ifelsetoken->tokens, global_tokens);
             continue;
         }
- 
+
         if (baranium_is_internal_type(*token))
         {
             baranium_token_parser_parse_variable(&index, token, &ifelsetoken->inner_tokens, &ifelsetoken->tokens, global_tokens);

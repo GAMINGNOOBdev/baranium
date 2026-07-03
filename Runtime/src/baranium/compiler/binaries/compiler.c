@@ -30,7 +30,7 @@
 
 /**
  * @brief Compile a list of tokens (does not write to a file!)
- * 
+ *
  * @param tokens The code tokens
  */
 void baranium_compiler_compile(baranium_compiler* compiler, baranium_token_list* tokens);
@@ -269,7 +269,7 @@ void baranium_compiler_add_dependency(baranium_compiler* compiler, baranium_libr
     for (size_t i = 0; i < compiler->dependency_count; i++)
         if (compiler->dependencies[i] == libid)
             return;
-    
+
     compiler->dependency_count++;
     compiler->dependencies = realloc(compiler->dependencies, sizeof(const char*)*compiler->dependency_count);
     compiler->dependencies[compiler->dependency_count-1] = libid;

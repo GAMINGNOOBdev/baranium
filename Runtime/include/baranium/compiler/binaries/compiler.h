@@ -45,21 +45,21 @@ typedef struct
 
 /**
  * @brief Construct a new `baranium_compiler`
- * 
+ *
  * @param compiler The compiler that will be initialized
  */
 BARANIUMAPI void baranium_compiler_init(baranium_compiler* compiler);
 
 /**
  * @brief Dispose a new `baranium_compiler`
- * 
+ *
  * @param compiler The compiler that will be disposed
  */
 BARANIUMAPI void baranium_compiler_dispose(baranium_compiler* compiler);
 
 /**
  * @brief Write a final binary based off of the raw tokens from the **root** of the source
- * 
+ *
  * @param tokens The code tokens
  */
 BARANIUMAPI void baranium_compiler_write(baranium_compiler* compiler, baranium_token_list* tokens, FILE* file, uint8_t library);

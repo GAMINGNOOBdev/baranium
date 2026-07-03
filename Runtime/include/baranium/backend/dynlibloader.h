@@ -63,7 +63,7 @@ typedef void* baranium_dynlib_handle;
 
 /**
  * @brief Load a dynamic library (automatically calls the "init" function with the given data)
- * 
+ *
  * @param filepath Dynamic library file path
  * @param data Initialization data
  * @returns A dynamic library handle
@@ -72,7 +72,7 @@ baranium_dynlib_handle baranium_dynlib_load(const char* filepath, baranium_dynli
 
 /**
  * @brief Get a symbol (aka function) from a dynamic library
- * 
+ *
  * @param handle Dynamic library handle
  * @param name Symbol name
  * @returns The loaded symbol's address
@@ -81,7 +81,7 @@ void* baranium_dynlib_symbol(baranium_dynlib_handle handle, const char* name);
 
 /**
  * @brief Unload a dynamic library
- * 
+ *
  * @param handle Dynamic library handle
  */
 void baranium_dynlib_unload(baranium_dynlib_handle handle);

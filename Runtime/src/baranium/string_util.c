@@ -139,7 +139,7 @@ void baranium_string_map_add(baranium_string_map* map, const char* name, const c
 {
     if (map == NULL || string == NULL)
         return;
-    
+
     index_t hash = baranium_get_id_of_name(name);
     if (baranium_string_map_get_index_of_hash(map, hash) != -1)
         return;
@@ -298,7 +298,7 @@ uint8_t chr_is_delim(char c, const char* delims, int delim_count)
     for (int i = 0; i < delim_count; i++)
         if (c == delims[i])
             return 1;
-    
+
     return 0;
 }
 
@@ -360,7 +360,7 @@ uint8_t striscommentbeginning(const char* str)
 
     if (str[0] == '#')
         return 1;
-    
+
     if (strlen(str) < 2)
         return 0;
 

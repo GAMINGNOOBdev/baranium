@@ -30,7 +30,7 @@ typedef struct
 
 /**
  * @brief A table containing names and their respective internal ID
- * 
+ *
  * @note This is only useful while compilation to check for temporary variables
  */
 typedef struct
@@ -42,28 +42,28 @@ typedef struct
 
 /**
  * @brief Initialize a `baranium_symbol_table`
- * 
+ *
  * @param table Variable table
  */
 void baranium_symbol_table_init(baranium_symbol_table* table);
 
 /**
  * @brief Dispose a `baranium_symbol_table`
- * 
+ *
  * @param table Variable table
  */
 void baranium_symbol_table_dispose(baranium_symbol_table* table);
 
 /**
  * @brief Clear the variable table
- * 
+ *
  * @param table Variable table
  */
 void baranium_symbol_table_clear(baranium_symbol_table* table);
 
 /**
  * @brief Look for a specific entry
- * 
+ *
  * @param table Variable table
  * @param name Name of the entry
  * @returns The id of the entry
@@ -72,7 +72,7 @@ index_t baranium_symbol_table_lookup(baranium_symbol_table* table, const char* n
 
 /**
  * @brief Look for a specific entry
- * 
+ *
  * @param table Variable table
  * @param id ID of the entry
  * @returns The name of the entry
@@ -81,7 +81,7 @@ const char* baranium_symbol_table_lookup_name(baranium_symbol_table* table, inde
 
 /**
  * @brief Add a variable entry
- * 
+ *
  * @param table Variable table
  * @param var The variable for which the entry will be created
  */
@@ -89,7 +89,7 @@ void baranium_symbol_table_add(baranium_symbol_table* table, baranium_variable_t
 
 /**
  * @brief Add a variable entry
- * 
+ *
  * @param table Variable table
  * @param name The variable name for which the entry will be created
  * @param id The variable id for which the entry will be created
@@ -98,7 +98,7 @@ void baranium_symbol_table_add_from_name_and_id(baranium_symbol_table* table, co
 
 /**
  * @brief Remove a variable entry
- * 
+ *
  * @param table Variable table
  * @param var The variable that will be removed
  */
@@ -106,7 +106,7 @@ void baranium_symbol_table_remove(baranium_symbol_table* table, baranium_variabl
 
 /**
  * @brief Copy a variable table
- * 
+ *
  * @param table Variable table
  * @param other The other variable table
  */

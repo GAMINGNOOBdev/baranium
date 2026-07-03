@@ -146,7 +146,7 @@ void baranium_callback_remove_by_id(index_t id)
 
     if (runtime == NULL || id == BARANIUM_INVALID_INDEX)
         return;
-    
+
     baranium_callback_list_entry* entry = baranium_callback_find_by_id(id);
     if (entry == NULL)
         return;
@@ -158,7 +158,7 @@ void baranium_callback_remove_by_id(index_t id)
 
     if (prev)
         prev->next = next;
-    
+
     if (next)
         next->prev = prev;
 }
@@ -179,7 +179,7 @@ void baranium_callback_remove_by_cb_ptr(baranium_callback_t cb)
 
     if (prev)
         prev->next = next;
-    
+
     if (next)
         next->prev = prev;
 }

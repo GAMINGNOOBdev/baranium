@@ -58,7 +58,7 @@ void baranium_function_token_parse(baranium_function_token* function, baranium_t
     size_t parameters_index = function->tokens.count;
     for (size_t i = 0; i < function->parameters.count; i++)
         baranium_token_list_add(&function->tokens, function->parameters.data[i]);
-    
+
     for (; index < function->inner_tokens.count && !baranium_function_token_return_requested(function); index++)
     {
         baranium_source_token* token = baranium_source_token_list_get(&function->inner_tokens, index);

@@ -78,7 +78,7 @@ baranium_variable_type_t baranium_variable_predict_type(baranium_source_token_li
     {
         if (tokenIndex >= tokens->count)
             return BARANIUM_VARIABLE_TYPE_UINT32;
-        
+
         baranium_source_token* secondToken = baranium_source_token_list_get(tokens, tokenIndex++);
         if (secondToken->type == BARANIUM_SOURCE_TOKEN_TYPE_DOT)
             return BARANIUM_VARIABLE_TYPE_FLOAT;

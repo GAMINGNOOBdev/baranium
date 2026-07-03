@@ -107,14 +107,14 @@ BARANIUMAPI baranium_callback_list* baranium_callback_list_init(void);
 
 /**
  * @brief Dispose a callback list
- * 
+ *
  * @param list The list that will be disposed
  */
 BARANIUMAPI void baranium_callback_list_dispose(baranium_callback_list* list);
 
 /**
  * @brief Add a callback to a C function
- * 
+ *
  * @param id Callback ID
  * @param cb Callback pointer
  * @param numParams Number of parameters
@@ -123,32 +123,32 @@ BARANIUMAPI void baranium_callback_add(index_t id, baranium_callback_t cb, int n
 
 /**
  * @brief Find a callback entry
- * 
+ *
  * @param id Callback ID
- * 
+ *
  * @returns The list entry of the callback
  */
 BARANIUMAPI baranium_callback_list_entry* baranium_callback_find_by_id(index_t id);
 
 /**
  * @brief Find a callback entry
- * 
+ *
  * @param cb Callback pointer
- * 
+ *
  * @returns The list entry of the callback
  */
 BARANIUMAPI baranium_callback_list_entry* baranium_callback_find_by_cb_ptr(baranium_callback_t cb);
 
 /**
  * @brief Remove a callback
- * 
+ *
  * @param id Callback ID
  */
 BARANIUMAPI void baranium_callback_remove_by_id(index_t id);
 
 /**
  * @brief Remove a callback
- * 
+ *
  * @param cb Callback pointer
  */
 BARANIUMAPI void baranium_callback_remove_by_cb_ptr(baranium_callback_t cb);

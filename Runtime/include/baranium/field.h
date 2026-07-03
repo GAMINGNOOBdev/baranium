@@ -31,7 +31,7 @@ BARANIUMAPI void baranium_field_set_value(baranium_field* field, baranium_value_
  * @brief Get the value of a field
  *
  * @note This function converts the field's value only for the output and not for the field itself
- * 
+ *
  * @param field Field whose value will be get
  * @param outputType Type of the output, variable will be converted to the given output type unless the type is invalid, in which case the field's type is used
  * @returns Output data
@@ -40,7 +40,7 @@ BARANIUMAPI baranium_value_t baranium_field_get_value(baranium_field* field, bar
 
 /**
  * @brief Dispose a field
- * 
+ *
  * @param field The field to dispose
  */
 BARANIUMAPI void baranium_field_dispose(baranium_field* field);

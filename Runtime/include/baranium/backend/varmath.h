@@ -37,16 +37,16 @@ struct bcpu;
 
 /**
  * @brief Pop a compiled variable from the cpu stack
- * 
+ *
  * @param cpu CPU
- * 
+ *
  * @returns Compiled variable object
  */
 BARANIUMAPI baranium_compiled_variable* baranium_compiled_variable_pop_from_stack(struct bcpu* cpu);
 
 /**
  * @brief Pop a compiled variable from the cpu stack
- * 
+ *
  * @param cpu CPU
  * @param output Output variable
  */
@@ -54,7 +54,7 @@ BARANIUMAPI void baranium_compiled_variable_pop_from_stack_into_variable(struct 
 
 /**
  * @brief Push a compiled variable to the cpu stack
- * 
+ *
  * @param cpu CPU
  * @param var Compiled variable
  */
@@ -62,18 +62,18 @@ BARANIUMAPI void baranium_compiled_variable_push_to_stack(struct bcpu* cpu, bara
 
 /**
  * @brief Disposes the created compiled variable object
- * 
+ *
  * @note This does NOT clear the DATA
- * 
+ *
  * @param varptr Variable object pointer
  */
 BARANIUMAPI void baranium_compiled_variable_dispose(baranium_compiled_variable* varptr);
 
 /**
  * @brief Convert a variable to a specific type
- * 
+ *
  * @note This will modify the values of `var`
- * 
+ *
  * @param var Variable that will be converted
  * @param targetType Target type
  */
@@ -81,9 +81,9 @@ BARANIUMAPI void baranium_compiled_variable_convert_to_type(baranium_compiled_va
 
 /**
  * @brief Combine two variable's data
- * 
+ *
  * @note The type of the left hand side will be used and modified, both parameter objects will not be disposed automatically
- * 
+ *
  * @param lhs Left hand side
  * @param rhs Right hand side
  * @param operation Type of operation to be done to the variable

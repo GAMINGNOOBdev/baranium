@@ -33,7 +33,7 @@ typedef baranium_callback_data_list_t baranium_function_call_data_t;
 
 /**
  * @brief Dispose a function
- * 
+ *
  * @param var The function to dispose
  */
 BARANIUMAPI void baranium_function_dispose(baranium_function* var);
