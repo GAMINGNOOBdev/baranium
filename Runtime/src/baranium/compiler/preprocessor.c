@@ -256,16 +256,13 @@ void baranium_preprocessor_assist_in_line(baranium_source_token_list* line_token
             continue;
 
         baranium_source_token_list replacementTokens = baranium_define_list.replacements[index];
-        index = i;
-        baranium_source_token_list_remove(line_tokens, index);
-        if (index != 0)
-            index--;
+        baranium_source_token_list_remove(line_tokens, i);
 
         for (size_t i = 0; i < replacementTokens.count; i++)
             replacementTokens.data[i].line_number = token.line_number;
 
-        if (index != 0)
-            baranium_source_token_list_insert_after(line_tokens, index, &replacementTokens);
+        if (i != 0)
+            baranium_source_token_list_insert_after(line_tokens, (int)(i - 1), &replacementTokens);
         else
             baranium_source_token_list_insert_start(line_tokens, &replacementTokens);
     }

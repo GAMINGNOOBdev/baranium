@@ -3,7 +3,6 @@
 #include <baranium/compiler/language/function_token.h>
 #include <baranium/compiler/language/variable_token.h>
 #include <baranium/compiler/language/if_else_token.h>
-#include <baranium/compiler/language/struct_token.h>
 #include <baranium/compiler/language/field_token.h>
 #include <baranium/compiler/language/loop_token.h>
 #include <baranium/compiler/language/language.h>
@@ -44,12 +43,6 @@ void baranium_token_parser_parse(baranium_token_parser* parser, baranium_source_
         if (token->special_index == BARANIUM_KEYWORD_INDEX_DEFINE)
         {
             baranium_token_parser_parse_function(&index, token, tokens, &parser->tokens, NULL);
-            continue;
-        }
-
-        if (token->special_index == BARANIUM_KEYWORD_INDEX_STRUCT)
-        {
-            baranium_token_parser_parse_struct(&index, token, tokens, &parser->tokens, NULL);
             continue;
         }
 
@@ -296,53 +289,6 @@ uint8_t baranium_token_parser_parse_expression(size_t* index, baranium_source_to
     return expression->expression_type == BARANIUM_EXPRESSION_TYPE_RETURN_STATEMENT;
 }
 
-void baranium_token_parser_parse_struct(size_t* index, baranium_source_token* _, baranium_source_token_list* tokens, baranium_token_list* output, baranium_token_list* global_tokens)
-{
-    baranium_compiler_context* ctx = baranium_get_compiler_context();
-    baranium_struct_token* structToken = (baranium_struct_token*)malloc(sizeof(baranium_struct_token));
-    baranium_struct_token_init(structToken);
-
-    (*index)++;
-    baranium_source_token* nameToken = baranium_source_token_list_get(tokens, *index);
-    if (nameToken->type == BARANIUM_SOURCE_TOKEN_TYPE_TEXT)
-        structToken->base.name = nameToken->contents;
-    else
-    {
-        LOGERROR("Line %d: No valid name has been prodived for struct", nameToken->line_number);
-        if (ctx)
-            ctx->error_occurred = 1;
-        baranium_struct_token_dispose(structToken);
-        free(structToken);
-        return;
-    }
-
-    if (baranium_token_lists_contain(nameToken->contents, output, global_tokens) != NULL)
-    {
-        LOGERROR("Line %d: Name \"%s\" is already occupied", nameToken->line_number, nameToken->contents);
-        if (ctx)
-            ctx->error_occurred = 1;
-        baranium_struct_token_dispose(structToken);
-        free(structToken);
-        return;
-    }
-
-    structToken->base.id = baranium_get_id_of_name(structToken->base.name);
-
-    (*index)++;
-    baranium_source_token* structContents = baranium_source_token_list_get(tokens, *index);
-    if (!baranium_token_parser_parse_content_using_depth(index, BARANIUM_SOURCE_TOKEN_TYPE_CURLYBRACKETOPEN, BARANIUM_SOURCE_TOKEN_TYPE_CURLYBRACKETCLOSE, tokens, &structToken->inner_tokens))
-    {
-        LOGERROR("Line %d: Invalid contents for struct, invalid content depth", structContents->line_number);
-        if (ctx)
-            ctx->error_occurred = 1;
-        return;
-    }
-
-    baranium_struct_token_parse(structToken, output); // since structs can only exist in the global space, passing output as global tokens is reasonable
-
-    baranium_token_list_add(output, (baranium_token*)structToken);
-}
-
 baranium_function_token* baranium_token_parser_parse_function(size_t* index, baranium_source_token* _, baranium_source_token_list* tokens, baranium_token_list* output, baranium_token_list* global_tokens)
 {
     baranium_compiler_context* ctx = baranium_get_compiler_context();
@@ -440,6 +386,18 @@ functionReadContents:
     return function;
 }
 
+static void baranium_token_parser_read_single_line_statement(size_t* index, baranium_source_token_list* tokens, baranium_source_token_list* output)
+{
+    baranium_source_token* nextToken = baranium_source_token_list_get(tokens, *index);
+    baranium_source_token_list_add(output, nextToken);
+    while (nextToken->type != BARANIUM_SOURCE_TOKEN_TYPE_SEMICOLON && (*index)+1 < tokens->count)
+    {
+        (*index)++;
+        nextToken = baranium_source_token_list_get(tokens, *index);
+        baranium_source_token_list_add(output, nextToken);
+    }
+}
+
 void baranium_token_parser_parse_if_statement(size_t* index, baranium_source_token* _, baranium_source_token_list* tokens, baranium_token_list* output, baranium_token_list* global_tokens)
 {
     (*index)++;
@@ -481,13 +439,7 @@ void baranium_token_parser_parse_if_statement(size_t* index, baranium_source_tok
     if (nextToken->type == BARANIUM_SOURCE_TOKEN_TYPE_CURLYBRACKETOPEN)
         goto readStatementContents;
 
-    baranium_source_token_list_add(&ifElseStatement->condition.inner_tokens, nextToken);
-    while (nextToken->type != BARANIUM_SOURCE_TOKEN_TYPE_SEMICOLON && (*index)+1 < tokens->count)
-    {
-        (*index)++;
-        nextToken = baranium_source_token_list_get(tokens, *index);
-        baranium_source_token_list_add(&ifElseStatement->condition.inner_tokens, nextToken);
-    }
+    baranium_token_parser_read_single_line_statement(index, tokens, &ifElseStatement->inner_tokens);
 
     goto readNextPart;
 
@@ -543,13 +495,7 @@ readAlternativeConditions:
     if (nextToken->type == BARANIUM_SOURCE_TOKEN_TYPE_CURLYBRACKETOPEN)
         goto readAlternaticeConditionContents;
 
-    baranium_source_token_list_add(&alternativeCondition->inner_tokens, nextToken);
-    while (nextToken->type != BARANIUM_SOURCE_TOKEN_TYPE_SEMICOLON && (*index)+1 < tokens->count)
-    {
-        (*index)++;
-        nextToken = baranium_source_token_list_get(tokens, *index);
-        baranium_source_token_list_add(&alternativeCondition->inner_tokens, nextToken);
-    }
+    baranium_token_parser_read_single_line_statement(index, tokens, &alternativeCondition->inner_tokens);
 
     goto endAlternateCondition;
 
@@ -562,11 +508,11 @@ readAlternaticeConditionContents:
             ctx->error_occurred = 1;
         return;
     }
-    baranium_if_else_token_parse(alternativeCondition, output, global_tokens);
 
     goto endAlternateCondition;
 
 endAlternateCondition:
+    baranium_if_else_token_parse(alternativeCondition, output, global_tokens);
     baranium_token_list_add(&ifElseStatement->chained_statements, (baranium_token*)alternativeCondition);
 
     goto readNextPart;
@@ -584,13 +530,7 @@ readElse:
     if (nextToken->type == BARANIUM_SOURCE_TOKEN_TYPE_CURLYBRACKETOPEN)
         goto readElseContents;
 
-    baranium_source_token_list_add(&elseStatement->inner_tokens, nextToken);
-    while (nextToken->type != BARANIUM_SOURCE_TOKEN_TYPE_SEMICOLON && (*index)+1 < tokens->count)
-    {
-        (*index)++;
-        nextToken = baranium_source_token_list_get(tokens, *index);
-        baranium_source_token_list_add(&elseStatement->inner_tokens, nextToken);
-    }
+    baranium_token_parser_read_single_line_statement(index, tokens, &elseStatement->inner_tokens);
     goto readElseEnd;
 
 readElseContents:
@@ -696,6 +636,23 @@ void baranium_token_parser_parse_function_parameter(size_t* index, baranium_func
         ctx->error_occurred = 1;
 }
 
+static const char* baranium_token_parser_intern_string(char* str)
+{
+    baranium_compiler_context* ctx = baranium_get_compiler_context();
+    if (str == NULL || ctx == NULL)
+        return str;
+
+    if (baranium_string_map_get_index(&ctx->nametable, str) != -1)
+    {
+        const char* existing = baranium_string_map_get(&ctx->nametable, str);
+        free(str);
+        return existing;
+    }
+
+    baranium_string_map_add_direct(&ctx->nametable, str, str);
+    return str;
+}
+
 const char* baranium_token_parser_parse_variable_value(baranium_source_token_list* tokens, baranium_variable_type_t varType)
 {
     baranium_compiler_context* ctx = baranium_get_compiler_context();
@@ -783,7 +740,7 @@ const char* baranium_token_parser_parse_variable_value(baranium_source_token_lis
         if (valueStart->type == BARANIUM_SOURCE_TOKEN_TYPE_NUMBER && dotPart->type == BARANIUM_SOURCE_TOKEN_TYPE_DOT)
         {
             const char* decimal = "0";
-            if (tokenIndex+1 < tokens->count)
+            if (tokenIndex < tokens->count)
             {
                 baranium_source_token* decimalPart = baranium_source_token_list_get(tokens, tokenIndex);
                 if (decimalPart->type != BARANIUM_SOURCE_TOKEN_TYPE_NUMBER)
@@ -796,27 +753,13 @@ const char* baranium_token_parser_parse_variable_value(baranium_source_token_lis
                 decimal = decimalPart->contents;
             }
 
-            size_t oldlen = strlen(valueStart->contents);
-            size_t newlen = strlen(valueStart->contents) + strlen(decimal) + 1;
-            valueStart->contents = realloc(valueStart->contents, newlen+1);
-            valueStart->contents[newlen] = 0;
-            valueStart->contents[oldlen++] = '.';
-            for (size_t i = 0; i < strlen(decimal); i++)
-                valueStart->contents[oldlen + i] = decimal[i];
-            return valueStart->contents;
+            return baranium_token_parser_intern_string(strdup(stringf("%s.%s", valueStart->contents, decimal)));
         }
+        if ((valueStart->type == BARANIUM_SOURCE_TOKEN_TYPE_MINUS || valueStart->type == BARANIUM_SOURCE_TOKEN_TYPE_PLUS) &&
+            dotPart->type == BARANIUM_SOURCE_TOKEN_TYPE_NUMBER && tokens->count == 2)
+            return baranium_token_parser_intern_string(strdup(stringf("%c%s", valueStart->contents[0], dotPart->contents)));
         if (valueStart->type == BARANIUM_SOURCE_TOKEN_TYPE_DOT && dotPart->type == BARANIUM_SOURCE_TOKEN_TYPE_NUMBER)
-        {
-            size_t oldlen = strlen(dotPart->contents);
-            dotPart->contents = realloc(dotPart->contents, strlen(dotPart->contents) + 3);
-            dotPart->contents[0] = '0';
-            dotPart->contents[1] = '.';
-            dotPart->contents[oldlen+2] = '0';
-            for (size_t i = 0; i < oldlen; i++)
-                dotPart->contents[i+2] = dotPart->contents[i];
-
-            return dotPart->contents;
-        }
+            return baranium_token_parser_intern_string(strdup(stringf("0.%s", dotPart->contents)));
 
         LOGERROR("Line %d: Invalid float assignment", valueStart->line_number);
         if (ctx)
@@ -870,14 +813,7 @@ const char* baranium_token_parser_parse_variable_value(baranium_source_token_lis
                 return NULL;
             }
 
-            size_t oldSize = strlen(numberToken->contents);
-            for (size_t i = 1; i <= oldSize; i++)
-                numberToken->contents[i] = numberToken->contents[i-1];
-            numberToken->contents[0] = signToken->contents[0];
-            numberToken->contents = realloc(numberToken->contents, oldSize+2);
-            numberToken->contents[oldSize+1] = 0;
-
-            return numberToken->contents;
+            return baranium_token_parser_intern_string(strdup(stringf("%c%s", signToken->contents[0], numberToken->contents)));
         }
 
         baranium_source_token* numberToken = baranium_source_token_list_get(tokens, 0);
@@ -978,7 +914,6 @@ void baranium_token_parser_parse_do_while_loop(baranium_loop_token* loop, size_t
         return;
     }
 
-    baranium_expression_token_identify(&loop->condition, output, global_tokens);
     baranium_loop_token_parse(loop, output, global_tokens);
 }
 
@@ -1024,13 +959,7 @@ void baranium_token_parser_parse_for_loop(baranium_loop_token* loop, size_t* ind
     else if (nextToken->type == BARANIUM_SOURCE_TOKEN_TYPE_SEMICOLON)
         goto parseLoopInitializers;
 
-    if (!baranium_token_parser_parse_content_using_depth(index, BARANIUM_SOURCE_TOKEN_TYPE_INVALID, BARANIUM_SOURCE_TOKEN_TYPE_SEMICOLON, tokens, &loop->inner_tokens))
-    {
-        LOGERROR("Line %d: Invalid for loop, unexpected depth", nextToken->line_number);
-        if (ctx)
-            ctx->error_occurred = 1;
-        return;
-    }
+    baranium_token_parser_read_single_line_statement(index, tokens, &loop->inner_tokens);
 
 parseLoopInitializers:
 
@@ -1061,7 +990,7 @@ parseLoopInitializers:
         baranium_source_token_list_add(&loopVarTokens, &finalizerToken);
     }
     subIndex++;
-    if (baranium_source_token_list_get(&loopInitializerTokens, subIndex)->type != BARANIUM_SOURCE_TOKEN_TYPE_SEMICOLON)
+    if (subIndex < loopInitializerTokens.count && baranium_source_token_list_get(&loopInitializerTokens, subIndex)->type != BARANIUM_SOURCE_TOKEN_TYPE_SEMICOLON)
     {
         // because the "read content using depth" function increases the value
         // by 1 once the function starts, we have to decrease our index so
@@ -1070,7 +999,7 @@ parseLoopInitializers:
         baranium_token_parser_parse_content_using_depth(&subIndex, BARANIUM_SOURCE_TOKEN_TYPE_INVALID, BARANIUM_SOURCE_TOKEN_TYPE_SEMICOLON, &loopInitializerTokens, &loop->condition.inner_tokens);
     }
     subIndex++;
-    if (baranium_source_token_list_get(&loopInitializerTokens, subIndex)->type != BARANIUM_SOURCE_TOKEN_TYPE_SEMICOLON)
+    if (subIndex < loopInitializerTokens.count && baranium_source_token_list_get(&loopInitializerTokens, subIndex)->type != BARANIUM_SOURCE_TOKEN_TYPE_SEMICOLON)
     {
         // because the "read content using depth" function increases the value
         // by 1 once the function starts, we have to decrease our index so
@@ -1099,7 +1028,8 @@ parseLoopInitializers:
             else
                 loop->start_expression = *(baranium_expression_token*)(token);
 
-            baranium_token_list_remove(output, token->id);
+            baranium_token_list_remove_at(output, output->count - 1);
+            free(token);
         }
     }
 
@@ -1143,13 +1073,7 @@ void baranium_token_parser_parse_while_loop(baranium_loop_token* loop, size_t* i
     else if (nextToken->type == BARANIUM_SOURCE_TOKEN_TYPE_SEMICOLON)
         goto end;
 
-    if (!baranium_token_parser_parse_content_using_depth(index, BARANIUM_SOURCE_TOKEN_TYPE_INVALID, BARANIUM_SOURCE_TOKEN_TYPE_SEMICOLON, tokens, &loop->inner_tokens))
-    {
-        LOGERROR("Line %d: Invalid while loop, unexpected depth", nextToken->line_number);
-        if (ctx)
-            ctx->error_occurred = 1;
-        return;
-    }
+    baranium_token_parser_read_single_line_statement(index, tokens, &loop->inner_tokens);
 
 end:
     baranium_loop_token_parse(loop, output, global_tokens);

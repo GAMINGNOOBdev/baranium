@@ -8,7 +8,7 @@ extern "C" {
 #define BARANIUM_VERSION_YEAR        __YEAR__
 #define BARANIUM_VERSION_MONTH       __MONTH__
 #define BARANIUM_VERSION_DATE        __DAY__
-#define BARANIUM_VERSION_PHASE       "release"
+#define BARANIUM_VERSION_PHASE       "alpha"
 
 #define BARANIUM_VERSION_CREATE(year, month, day) (uint32_t)((year << 16) | (month << 8) | day)
 

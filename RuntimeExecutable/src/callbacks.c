@@ -83,7 +83,7 @@ BARANIUM_CALLBACK_DEFINE(fopen)
     if (filename != NULL && filemode != NULL)
         file = fopen(filename, filemode);
 
-    baranium_compiled_variable result = {BARANIUM_VARIABLE_TYPE_OBJECT, {.ptr = file}, baranium_variable_get_size_of_type(BARANIUM_VARIABLE_TYPE_OBJECT)};
+    baranium_compiled_variable result = {{0}, BARANIUM_VARIABLE_TYPE_OBJECT, {.ptr = file}, 0, baranium_variable_get_size_of_type(BARANIUM_VARIABLE_TYPE_OBJECT)};
     BARANIUM_CALLBACK_RETURN_VARIABLE(result);
 }
 
@@ -167,7 +167,7 @@ BARANIUM_CALLBACK_DEFINE(input)
     memcpy(buffer, line, length);
     free(line);
 
-    baranium_compiled_variable input = {BARANIUM_VARIABLE_TYPE_STRING, {.ptr=buffer}, length};
+    baranium_compiled_variable input = {{0},BARANIUM_VARIABLE_TYPE_STRING, {.ptr=buffer}, 0, length};
     BARANIUM_CALLBACK_RETURN_VARIABLE(input);
 
     free(buffer);

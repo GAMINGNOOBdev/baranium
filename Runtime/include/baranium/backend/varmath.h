@@ -28,8 +28,10 @@ extern "C" {
 
 typedef struct baranium_compiled_variable
 {
+    baranium_variable_type_inherits_t type_inherits;
     baranium_variable_type_t type;
     baranium_value_t value;
+    size_t array_size;
     size_t size;
 } baranium_compiled_variable;
 

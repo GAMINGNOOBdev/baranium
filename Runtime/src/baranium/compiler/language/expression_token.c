@@ -54,6 +54,13 @@ void baranium_expression_token_dispose(baranium_expression_token* expression)
 {
     baranium_abstract_syntax_tree_node_dispose(expression->ast);
     baranium_source_token_list_dispose(&expression->inner_tokens);
+
+    if (expression->return_expression != NULL)
+    {
+        baranium_expression_token_dispose(expression->return_expression);
+        free(expression->return_expression);
+        expression->return_expression = NULL;
+    }
 }
 
 void baranium_expression_token_parse_return_statement(baranium_expression_token* expression, baranium_token_list* local_tokens, baranium_token_list* global_tokens)
@@ -91,7 +98,15 @@ void baranium_expression_token_parse_return_statement(baranium_expression_token*
     if (return_value_list.count > 1)
     {
         expression->return_expression = malloc(sizeof(baranium_expression_token));
-        assert(expression->return_expression == NULL);
+        if (expression->return_expression == NULL)
+        {
+            LOGERROR("Line %d: Could not allocate memory for the return expression (damn bro u rlly got no ram gg)", valueToken->line_number);
+            if (ctx)
+                ctx->error_occurred = 1;
+            baranium_source_token_list_dispose(&return_value_list);
+            return;
+        }
+        baranium_expression_token_init(expression->return_expression);
         expression->return_expression->inner_tokens = return_value_list;
         baranium_expression_token_identify(expression->return_expression, local_tokens, global_tokens);
 
@@ -146,6 +161,16 @@ void baranium_expression_token_identify(baranium_expression_token* expression, b
     baranium_source_token firstToken = rootNode->contents;
     expression->line_number = firstToken.line_number;
 
+    baranium_source_token* statementStart = baranium_source_token_list_get(&expression->inner_tokens, 0);
+    if (statementStart != NULL && statementStart->special_index == BARANIUM_KEYWORD_INDEX_RETURN &&
+        statementStart->type == BARANIUM_SOURCE_TOKEN_TYPE_KEYWORD)
+    {
+        expression->expression_type = BARANIUM_EXPRESSION_TYPE_RETURN_STATEMENT;
+        expression->line_number = statementStart->line_number;
+        baranium_expression_token_parse_return_statement(expression, local_tokens, global_tokens);
+        return;
+    }
+
     switch (firstToken.type)
     {
         default:
@@ -188,6 +213,8 @@ void baranium_expression_token_identify(baranium_expression_token* expression, b
         case BARANIUM_SOURCE_TOKEN_TYPE_AND:
         case BARANIUM_SOURCE_TOKEN_TYPE_OR:
         case BARANIUM_SOURCE_TOKEN_TYPE_CARET:
+        case BARANIUM_SOURCE_TOKEN_TYPE_BITSHIFTLEFT:
+        case BARANIUM_SOURCE_TOKEN_TYPE_BITSHIFTRIGHT:
         {
             expression->expression_type = BARANIUM_EXPRESSION_TYPE_ARITHMETIC_OPERATION;
             break;
@@ -216,6 +243,12 @@ void baranium_expression_token_identify(baranium_expression_token* expression, b
             {
                 expression->expression_type = BARANIUM_EXPRESSION_TYPE_KEYWORD_EXPRESSION;
                 expression->line_number = firstToken.line_number;
+                break;
+            }
+
+            if (firstToken.special_index == BARANIUM_KEYWORD_INDEX_TRUE || firstToken.special_index == BARANIUM_KEYWORD_INDEX_FALSE)
+            {
+                expression->expression_type = BARANIUM_EXPRESSION_TYPE_CONDITION;
                 break;
             }
 

@@ -1,3 +1,5 @@
+#include "baranium/compiler/language/abstract_syntax_tree.h"
+#include "baranium/defines.h"
 #include <baranium/compiler/language/expression_token.h>
 #include <baranium/compiler/language/function_token.h>
 #include <baranium/compiler/binaries/symbol_table.h>
@@ -226,6 +228,7 @@ void baranium_compiler_init(baranium_compiler* compiler)
     memset(compiler, 0, sizeof(baranium_compiler));
     compiler->loop_begin_addr = -1;
     baranium_symbol_table_init(&compiler->var_table);
+    baranium_symbol_table_init(&compiler->local_table);
 }
 
 void baranium_compiler_dispose(baranium_compiler* compiler)
@@ -243,13 +246,18 @@ void baranium_compiler_dispose(baranium_compiler* compiler)
         free(compiler->dependencies);
 
     baranium_symbol_table_dispose(&compiler->var_table);
+    baranium_symbol_table_dispose(&compiler->local_table);
 
     memset(compiler, 0, sizeof(baranium_compiler));
 }
 
 void baranium_compiler_copy_variable_data(void* __dst, const char* __src, baranium_variable_type_t varType);
 void baranium_compiler_compile_variables(baranium_compiler* compiler, baranium_token_list* variables);
-void baranium_compiler_clear_variables(baranium_compiler* compiler, baranium_token_list* variables);
+void baranium_compiler_free_locals(baranium_compiler* compiler);
+void baranium_compiler_init_prediction(baranium_compiler* prediction, baranium_compiler* compiler);
+void baranium_compiler_compile_block(baranium_compiler* compiler, baranium_token_list* tokens);
+static void baranium_compiler_compile_truthiness(baranium_compiler* compiler, baranium_abstract_syntax_tree_node* node);
+void baranium_compiler_copy_symbols(baranium_symbol_table* dst, baranium_symbol_table* src);
 
 void baranium_compiler_add_dependency(baranium_compiler* compiler, baranium_library* dependency)
 {
@@ -273,6 +281,79 @@ void baranium_compiler_add_dependency(baranium_compiler* compiler, baranium_libr
     compiler->dependency_count++;
     compiler->dependencies = realloc(compiler->dependencies, sizeof(const char*)*compiler->dependency_count);
     compiler->dependencies[compiler->dependency_count-1] = libid;
+}
+
+void baranium_compiler_compile_condition_expression(baranium_compiler* compiler, baranium_expression_token* condition)
+{
+    if (condition->ast != NULL && (condition->expression_type == BARANIUM_EXPRESSION_TYPE_FUNCTION_CALL ||
+        condition->expression_type == BARANIUM_EXPRESSION_TYPE_ARITHMETIC_OPERATION))
+    {
+        baranium_compiler_compile_truthiness(compiler, condition->ast);
+        return;
+    }
+
+    baranium_compiler_compile_expression(compiler, condition);
+}
+
+baranium_compiler baranium_compiler_predict_code_size_condition(baranium_compiler* compiler, baranium_expression_token* condition)
+{
+    baranium_compiler c;
+    baranium_compiler_init_prediction(&c, compiler);
+    baranium_compiler_compile_condition_expression(&c, condition);
+    return c;
+}
+
+const char* baranium_compiler_get_global_initial_value(baranium_expression_token* init, const char* name)
+{
+    if (init == NULL || init->ast == NULL)
+        return NULL;
+
+    baranium_abstract_syntax_tree_node* value = init->ast->right;
+    if (init->ast->contents.type != BARANIUM_SOURCE_TOKEN_TYPE_EQUALSIGN || value == NULL)
+        goto notConstant;
+
+    baranium_source_token token = value->contents;
+    if (value->left == NULL && value->right == NULL && value->sub_nodes.count == 0)
+    {
+        if (token.type == BARANIUM_SOURCE_TOKEN_TYPE_NUMBER || token.type == BARANIUM_SOURCE_TOKEN_TYPE_NULL)
+            return token.contents;
+        if (token.type == BARANIUM_SOURCE_TOKEN_TYPE_KEYWORD &&
+            (token.special_index == BARANIUM_KEYWORD_INDEX_TRUE || token.special_index == BARANIUM_KEYWORD_INDEX_FALSE ||
+             token.special_index == BARANIUM_KEYWORD_INDEX_ATTACHED))
+            return token.contents;
+    }
+
+    if (token.type == BARANIUM_SOURCE_TOKEN_TYPE_DOUBLEQUOTE)
+        return value->left ? value->left->contents.contents : "";
+
+    if ((token.type == BARANIUM_SOURCE_TOKEN_TYPE_MINUS || token.type == BARANIUM_SOURCE_TOKEN_TYPE_PLUS) &&
+        value->left == NULL && value->right != NULL && value->right->contents.type == BARANIUM_SOURCE_TOKEN_TYPE_NUMBER)
+    {
+        if (token.type == BARANIUM_SOURCE_TOKEN_TYPE_PLUS)
+            return value->right->contents.contents;
+
+        char* negative = strdup(stringf("-%s", value->right->contents.contents));
+        baranium_compiler_context* ctx = baranium_get_compiler_context();
+        if (ctx == NULL || negative == NULL)
+            return negative;
+
+        if (baranium_string_map_get_index(&ctx->nametable, negative) != -1)
+        {
+            const char* existing = baranium_string_map_get(&ctx->nametable, negative);
+            free(negative);
+            return existing;
+        }
+
+        baranium_string_map_add_direct(&ctx->nametable, negative, negative);
+        return negative;
+    }
+
+notConstant:
+    LOGERROR("Line %d: Initial value of global '%s' has to be a constant literal", init->line_number, name);
+    baranium_compiler_context* ctx = baranium_get_compiler_context();
+    if (ctx)
+        ctx->error_occurred = 1;
+    return NULL;
 }
 
 void baranium_compiler_write(baranium_compiler* compiler, baranium_token_list* tokens, FILE* file, uint8_t library)
@@ -310,9 +391,10 @@ void baranium_compiler_write(baranium_compiler* compiler, baranium_token_list* t
 
                 // "compile" the code
                 baranium_compiler_code_builder_clear(compiler);
+                baranium_symbol_table_clear(&compiler->local_table);
                 baranium_compiler_compile_variables(compiler, &function->parameters);
                 baranium_compiler_compile(compiler, &function->tokens);
-                baranium_compiler_clear_variables(compiler, &function->parameters);
+                baranium_compiler_free_locals(compiler);
 
                 // Size calculation: parameter count + return type + compiled code size
                 uint64_t dataSize = 2 + compiler->code_length;
@@ -331,9 +413,10 @@ void baranium_compiler_write(baranium_compiler* compiler, baranium_token_list* t
                 baranium_variable_token* variable = (baranium_variable_token*)token;
                 tmp = (uint8_t)BARANIUM_SCRIPT_SECTION_TYPE_FIELDS; fwrite(&tmp, sizeof(uint8_t), 1, file);
                 fwrite(&token->id, sizeof(index_t), 1, file);
-                int8_t dataTypeSize = baranium_variable_get_size_of_type(variable->type);
-                if (dataTypeSize == -1) // meaning this is a string
-                    dataTypeSize = strlen(variable->value) + 1; // for now store the initial string's length + 1 because of the null-char at the end
+                variable->value = baranium_compiler_get_global_initial_value(&variable->init_expression, token->name);
+                size_t dataTypeSize = baranium_variable_get_size_of_type(variable->type);
+                if (dataTypeSize == (size_t)-1) // meaning this is a string
+                    dataTypeSize = strlen(variable->value ? variable->value : "") + 1; // for now store the initial string's length + 1 because of the null-char at the end
 
                 // Size calculation: data type(1 byte) + data size
                 uint64_t dataSize = sizeof(uint8_t) + dataTypeSize;
@@ -353,9 +436,10 @@ void baranium_compiler_write(baranium_compiler* compiler, baranium_token_list* t
                 baranium_field_token* field = (baranium_field_token*)token;
                 tmp = (uint8_t)BARANIUM_SCRIPT_SECTION_TYPE_FIELDS; fwrite(&tmp, sizeof(uint8_t), 1, file);
                 fwrite(&token->id, sizeof(index_t), 1, file);
-                int8_t dataTypeSize = baranium_variable_get_size_of_type(field->type);
-                if (dataTypeSize == -1) // meaning this is a string
-                    dataTypeSize = strlen(field->value) + 1; // for now store the initial string's length + 1 because of the null-char at the end
+                field->value = baranium_compiler_get_global_initial_value(&field->init_expression, token->name);
+                size_t dataTypeSize = baranium_variable_get_size_of_type(field->type);
+                if (dataTypeSize == (size_t)-1) // meaning this is a string
+                    dataTypeSize = strlen(field->value ? field->value : "") + 1; // for now store the initial string's length + 1 because of the null-char at the end
 
                 // Size calculation: data type(1 byte) + data size
                 uint64_t dataSize = sizeof(uint8_t) + dataTypeSize;
@@ -456,9 +540,10 @@ void baranium_compiler_write(baranium_compiler* compiler, baranium_token_list* t
 
                 // "compile" the code
                 baranium_compiler_code_builder_clear(compiler);
+                baranium_symbol_table_clear(&compiler->local_table);
                 baranium_compiler_compile_variables(compiler, &function->parameters);
                 baranium_compiler_compile(compiler, &function->tokens);
-                baranium_compiler_clear_variables(compiler, &function->parameters);
+                baranium_compiler_free_locals(compiler);
 
                 // Size calculation: parameter count + return type + compiled code size
                 uint64_t dataSize = 2 + compiler->code_length;
@@ -477,9 +562,10 @@ void baranium_compiler_write(baranium_compiler* compiler, baranium_token_list* t
                 baranium_variable_token* variable = (baranium_variable_token*)token;
                 tmp = (uint8_t)BARANIUM_SCRIPT_SECTION_TYPE_FIELDS; fwrite(&tmp, sizeof(uint8_t), 1, file);
                 fwrite(&token->id, sizeof(index_t), 1, file);
-                int8_t dataTypeSize = baranium_variable_get_size_of_type(variable->type);
-                if (dataTypeSize == -1) // meaning this is a string
-                    dataTypeSize = strlen(variable->value) + 1; // for now store the initial string's length + 1 because of the null-char at the end
+                variable->value = baranium_compiler_get_global_initial_value(&variable->init_expression, token->name);
+                size_t dataTypeSize = baranium_variable_get_size_of_type(variable->type);
+                if (dataTypeSize == (size_t)-1) // meaning this is a string
+                    dataTypeSize = strlen(variable->value ? variable->value : "") + 1; // for now store the initial string's length + 1 because of the null-char at the end
 
                 // Size calculation: data type(1 byte) + data size
                 uint64_t dataSize = sizeof(uint8_t) + dataTypeSize;
@@ -499,9 +585,10 @@ void baranium_compiler_write(baranium_compiler* compiler, baranium_token_list* t
                 baranium_field_token* field = (baranium_field_token*)token;
                 tmp = (uint8_t)BARANIUM_SCRIPT_SECTION_TYPE_FIELDS; fwrite(&tmp, sizeof(uint8_t), 1, file);
                 fwrite(&token->id, sizeof(index_t), 1, file);
-                int8_t dataTypeSize = baranium_variable_get_size_of_type(field->type);
-                if (dataTypeSize == -1) // meaning this is a string
-                    dataTypeSize = strlen(field->value) + 1; // for now store the initial string's length + 1 because of the null-char at the end
+                field->value = baranium_compiler_get_global_initial_value(&field->init_expression, token->name);
+                size_t dataTypeSize = baranium_variable_get_size_of_type(field->type);
+                if (dataTypeSize == (size_t)-1) // meaning this is a string
+                    dataTypeSize = strlen(field->value ? field->value : "") + 1; // for now store the initial string's length + 1 because of the null-char at the end
 
                 // Size calculation: data type(1 byte) + data size
                 uint64_t dataSize = sizeof(uint8_t) + dataTypeSize;
@@ -552,6 +639,9 @@ void baranium_compiler_copy_variable_data(void* __dst, const char* __src, barani
     (*(uint8_t*)__dst) = (uint8_t)varType;
     void* dest = (void*)((uint64_t)__dst + 1);
 
+    if (__src == NULL)
+        __src = "";
+
     switch (varType)
     {
         default:
@@ -582,7 +672,7 @@ void baranium_compiler_copy_variable_data(void* __dst, const char* __src, barani
 
         case BARANIUM_VARIABLE_TYPE_FLOAT:
         {
-            float fValue;
+            float fValue = 0;
             if (strlen(__src) != 0)
                 fValue = strgetfloatval(__src);
             memcpy(dest, &fValue, sizeof(float));
@@ -618,7 +708,7 @@ void baranium_compiler_copy_variable_data(void* __dst, const char* __src, barani
 
         case BARANIUM_VARIABLE_TYPE_DOUBLE:
         {
-            double fValue;
+            double fValue = 0;
             if (strlen(__src) != 0)
                 fValue = strgetdoubleval(__src);
             memcpy(dest, &fValue, sizeof(double));
@@ -685,20 +775,15 @@ void baranium_compiler_copy_variable_data(void* __dst, const char* __src, barani
 baranium_compiler baranium_compiler_predict_code_size(baranium_compiler* compiler, baranium_token_list* tokens)
 {
     baranium_compiler c;
-    baranium_compiler_init(&c);
-    for (size_t i = 0; i < compiler->var_table.count; i++)
-        baranium_symbol_table_add_from_name_and_id(&c.var_table, compiler->var_table.data[i].name, compiler->var_table.data[i].id);
-
-    baranium_compiler_compile(&c, tokens);
+    baranium_compiler_init_prediction(&c, compiler);
+    baranium_compiler_compile_block(&c, tokens);
     return c;
 }
 
 baranium_compiler baranium_compiler_predict_code_size_expression(baranium_compiler* compiler, baranium_expression_token* token)
 {
     baranium_compiler c;
-    baranium_compiler_init(&c);
-    for (size_t i = 0; i < compiler->var_table.count; i++)
-        baranium_symbol_table_add_from_name_and_id(&c.var_table, compiler->var_table.data[i].name, compiler->var_table.data[i].id);
+    baranium_compiler_init_prediction(&c, compiler);
 
     baranium_compiler_compile_expression(&c, token);
     return c;
@@ -771,6 +856,8 @@ void baranium_compiler_compile_variable(baranium_compiler* compiler, baranium_va
     {
         baranium_value_t data = baranium_compiler_get_variable_value_as_data(token->value, token->type);
         baranium_compiler_code_builder_SET(compiler, token->base.id, size, data, token->type);
+        if (token->type == BARANIUM_VARIABLE_TYPE_STRING && data.ptr != NULL)
+            free(data.ptr);
     }
     else
     {
@@ -789,22 +876,25 @@ void baranium_compiler_compile_variable(baranium_compiler* compiler, baranium_va
         baranium_compiler_code_builder_POPVAR(compiler, token->base.id);
     }
 
-    baranium_symbol_table_add(&compiler->var_table, token);
+    baranium_symbol_table_add(&compiler->local_table, token);
 }
 
 void baranium_compiler_compile_if_else_statement(baranium_compiler* compiler, baranium_if_else_token* token)
 {
+    compiler->cv_depth++;
     baranium_compiler code = baranium_compiler_predict_code_size(compiler, &token->tokens);
+    compiler->cv_depth--;
     baranium_compiler_code_builder_SCF(compiler);
-    baranium_compiler_compile_expression(compiler, &token->condition);
+    baranium_compiler_compile_condition_expression(compiler, &token->condition);
     baranium_compiler_code_builder_PUSHCV(compiler);
     baranium_compiler_code_builder_ICV(compiler);
     baranium_compiler_code_builder_JMPCOFF(compiler, code.code_length);
-    for (size_t i = 0; i < code.code_length; i++)
-        baranium_compiler_code_builder_push(compiler, code.code[i]);
+    compiler->cv_depth++;
+    baranium_compiler_compile_block(compiler, &token->tokens);
 
     for (size_t i = 0; i < token->chained_statements.count; i++)
         baranium_compiler_compile_if_else_sub_statement(compiler, (baranium_if_else_token*)token->chained_statements.data[i]);
+    compiler->cv_depth--;
 
     baranium_compiler_code_builder_POPCV(compiler);
     baranium_compiler_code_builder_CCF(compiler);
@@ -821,19 +911,17 @@ void baranium_compiler_compile_if_else_sub_statement(baranium_compiler* compiler
     }
 
     baranium_compiler code = baranium_compiler_predict_code_size(compiler, &token->tokens);
-    baranium_compiler condition = baranium_compiler_predict_code_size_expression(compiler, &token->condition);
+    baranium_compiler condition = baranium_compiler_predict_code_size_condition(compiler, &token->condition);
     baranium_compiler_code_builder_SCF(compiler);
     baranium_compiler_code_builder_POPCV(compiler);
     baranium_compiler_code_builder_PUSHCV(compiler);
     baranium_compiler_code_builder_JMPCOFF(compiler, condition.code_length + 3); // + 3 because POPCV, PUSHCV and ICV are one byte instructions each
     baranium_compiler_code_builder_POPCV(compiler);
-    for (size_t i = 0; i < condition.code_length; i++)
-        baranium_compiler_code_builder_push(compiler, condition.code[i]);
+    baranium_compiler_compile_condition_expression(compiler, &token->condition);
     baranium_compiler_code_builder_PUSHCV(compiler);
     baranium_compiler_code_builder_ICV(compiler);
     baranium_compiler_code_builder_JMPCOFF(compiler, code.code_length);
-    for (size_t i = 0; i < code.code_length; i++)
-        baranium_compiler_code_builder_push(compiler, code.code[i]);
+    baranium_compiler_compile_block(compiler, &token->tokens);
 
     baranium_compiler_dispose(&code);
     baranium_compiler_dispose(&condition);
@@ -849,79 +937,135 @@ void baranium_compiler_compile_else_statement(baranium_compiler* compiler, baran
     baranium_compiler_code_builder_POPCV(compiler);
     baranium_compiler_code_builder_PUSHCV(compiler);
     baranium_compiler_code_builder_JMPCOFF(compiler, code.code_length);
-    for (size_t i = 0; i < code.code_length; i++)
-        baranium_compiler_code_builder_push(compiler, code.code[i]);
+    baranium_compiler_compile_block(compiler, &token->tokens); // cv_depth accounts for chain compare value
 
     baranium_compiler_dispose(&code);
 }
 
+// loop bookkeeping for break/continue, save/restoring enclosing loop state makes break/continue target the right loop again
+typedef struct
+{
+    size_t begin_addr;
+    size_t end_addr;
+    size_t cv_depth;
+    size_t local_count;
+} baranium_compiler_loop_state;
+
+static baranium_compiler_loop_state baranium_compiler_enter_loop(baranium_compiler* compiler)
+{
+    baranium_compiler_loop_state saved = {
+        compiler->loop_begin_addr,
+        compiler->loop_end_addr,
+        compiler->loop_cv_depth,
+        compiler->loop_local_count,
+    };
+    compiler->loop_cv_depth = compiler->cv_depth;
+    compiler->loop_local_count = compiler->local_table.count;
+    compiler->loop_depth++;
+    return saved;
+}
+
+static void baranium_compiler_leave_loop(baranium_compiler* compiler, baranium_compiler_loop_state saved)
+{
+    compiler->loop_begin_addr = saved.begin_addr;
+    compiler->loop_end_addr = saved.end_addr;
+    compiler->loop_cv_depth = saved.cv_depth;
+    compiler->loop_local_count = saved.local_count;
+    compiler->loop_depth--;
+}
+
 void baranium_compiler_compile_do_while_loop(baranium_compiler* compiler, baranium_loop_token* token)
 {
+    baranium_compiler_loop_state outerLoop = baranium_compiler_enter_loop(compiler);
     uint64_t pointer = compiler->code_length;
     baranium_compiler offset0 = baranium_compiler_predict_code_size(compiler, &token->tokens);
-    baranium_compiler offset1 = baranium_compiler_predict_code_size_expression(compiler, &token->condition);
+    baranium_compiler offset1 = baranium_compiler_predict_code_size_condition(compiler, &token->condition);
     compiler->loop_begin_addr = pointer + offset0.code_length;
     compiler->loop_end_addr = compiler->loop_begin_addr + offset1.code_length + 13; // SCF, CCV, CCF each 1 byte, JMPC is 1 byte + 8 byte address
-    baranium_compiler_compile(compiler, &token->tokens);
+    baranium_compiler_compile_block(compiler, &token->tokens);
     baranium_compiler_code_builder_SCF(compiler);
     baranium_compiler_code_builder_CCV(compiler);
-    baranium_compiler_compile_expression(compiler, &token->condition);
+    baranium_compiler_compile_condition_expression(compiler, &token->condition);
     baranium_compiler_code_builder_JMPC(compiler, pointer);
     baranium_compiler_code_builder_CCV(compiler);
     baranium_compiler_code_builder_CCF(compiler);
 
     baranium_compiler_dispose(&offset0);
     baranium_compiler_dispose(&offset1);
+    baranium_compiler_leave_loop(compiler, outerLoop);
 }
 
 void baranium_compiler_compile_while_loop(baranium_compiler* compiler, baranium_loop_token* token)
 {
+    baranium_compiler_loop_state outerLoop = baranium_compiler_enter_loop(compiler);
     baranium_compiler offset0 = baranium_compiler_predict_code_size(compiler, &token->tokens);
-    baranium_compiler offset1 = baranium_compiler_predict_code_size_expression(compiler, &token->condition);
+    baranium_compiler offset1 = baranium_compiler_predict_code_size_condition(compiler, &token->condition);
     baranium_compiler_code_builder_JMPOFF(compiler, offset0.code_length);
     uint64_t pointer = compiler->code_length;
     compiler->loop_begin_addr = pointer + offset0.code_length;
     compiler->loop_end_addr = compiler->loop_begin_addr + offset1.code_length + 13; // SCF, CCV, CCF each 1 byte, JMPC is 1 byte + 8 byte address
-    baranium_compiler_compile(compiler, &token->tokens);
+    baranium_compiler_compile_block(compiler, &token->tokens);
     baranium_compiler_code_builder_SCF(compiler);
     baranium_compiler_code_builder_CCV(compiler);
-    baranium_compiler_compile_expression(compiler, &token->condition);
+    baranium_compiler_compile_condition_expression(compiler, &token->condition);
     baranium_compiler_code_builder_JMPC(compiler, pointer);
     baranium_compiler_code_builder_CCV(compiler);
     baranium_compiler_code_builder_CCF(compiler);
 
     baranium_compiler_dispose(&offset0);
     baranium_compiler_dispose(&offset1);
+    baranium_compiler_leave_loop(compiler, outerLoop);
 }
 
 void baranium_compiler_compile_for_loop(baranium_compiler* compiler, baranium_loop_token* token)
 {
-    baranium_compiler_compile_variable(compiler, &token->start_variable); // either a variable was declared
-    baranium_compiler_compile_expression(compiler, &token->start_expression);   // or a starting expression
+    // all three parts of a for loop expression are optional
+    // empty parts are invalid and should js be skipped
+    uint8_t hasStartVariable = token->start_variable.base.id != BARANIUM_INVALID_INDEX;
+    uint8_t hasStartExpression = token->start_expression.expression_type != BARANIUM_EXPRESSION_TYPE_INVALID;
+    uint8_t hasIteration = token->iteration.expression_type != BARANIUM_EXPRESSION_TYPE_INVALID;
+    uint8_t hasCondition = token->condition.expression_type != BARANIUM_EXPRESSION_TYPE_INVALID;
+
+    if (hasStartVariable)
+        baranium_compiler_compile_variable(compiler, &token->start_variable);
+    else if (hasStartExpression)
+        baranium_compiler_compile_expression(compiler, &token->start_expression);
+
+    baranium_compiler_loop_state outerLoop = baranium_compiler_enter_loop(compiler);
     baranium_compiler offset0 = baranium_compiler_predict_code_size(compiler, &token->tokens);
     baranium_compiler offset1 = baranium_compiler_predict_code_size_expression(compiler, &token->iteration);
-    baranium_compiler offset2 = baranium_compiler_predict_code_size_expression(compiler, &token->condition);
-    int offset = offset0.code_length + offset1.code_length;
-    baranium_compiler_code_builder_JMPOFF(compiler, offset);
+    baranium_compiler offset2 = baranium_compiler_predict_code_size_condition(compiler, &token->condition);
+
+    size_t bodyLength = offset0.code_length;
+    size_t iterationLength = hasIteration ? offset1.code_length : 0;
+    size_t conditionLength = hasCondition ? offset2.code_length : 1;
+
+    baranium_compiler_code_builder_JMPOFF(compiler, bodyLength + iterationLength);
+
     uint64_t pointer = compiler->code_length;
-    compiler->loop_begin_addr = pointer + offset0.code_length;
-    compiler->loop_end_addr = compiler->loop_begin_addr + offset2.code_length + offset1.code_length + 11; // SCF, CCV each 1 byte, JMPC is 1 byte + 8 byte address
-    baranium_compiler_compile(compiler, &token->tokens);
-    baranium_compiler_compile_expression(compiler, &token->iteration);
+    compiler->loop_begin_addr = pointer + bodyLength;
+    compiler->loop_end_addr = compiler->loop_begin_addr + iterationLength + conditionLength + 11; // SCF, CCV each 1 byte, JMPC is 1 byte + 8 byte address
+    baranium_compiler_compile_block(compiler, &token->tokens);
+    if (hasIteration)
+        baranium_compiler_compile_expression(compiler, &token->iteration);
     baranium_compiler_code_builder_SCF(compiler);
     baranium_compiler_code_builder_CCV(compiler);
-    baranium_compiler_compile_expression(compiler, &token->condition);
+    if (hasCondition)
+        baranium_compiler_compile_condition_expression(compiler, &token->condition);
+    else
+        baranium_compiler_code_builder_ICV(compiler);
     baranium_compiler_code_builder_JMPC(compiler, pointer);
 
     if (token->start_variable.base.id != BARANIUM_INVALID_INDEX)
     {
-        baranium_symbol_table_remove(&compiler->var_table, &token->start_variable);
+        baranium_symbol_table_remove(&compiler->local_table, &token->start_variable);
         baranium_compiler_code_builder_FEM(compiler, token->start_variable.base.id);
     }
 
     baranium_compiler_dispose(&offset0);
     baranium_compiler_dispose(&offset1);
     baranium_compiler_dispose(&offset2);
+    baranium_compiler_leave_loop(compiler, outerLoop);
 }
 
 index_t baranium_compiler_get_id(baranium_compiler* compiler, const char* name, int lineNumber)
@@ -931,7 +1075,9 @@ index_t baranium_compiler_get_id(baranium_compiler* compiler, const char* name, 
 
     baranium_compiler_context* ctx = baranium_get_compiler_context();
     index_t varID = BARANIUM_INVALID_INDEX;
-    varID = baranium_symbol_table_lookup(&compiler->var_table, name);
+    varID = baranium_symbol_table_lookup(&compiler->local_table, name);
+    if (varID == BARANIUM_INVALID_INDEX)
+        varID = baranium_symbol_table_lookup(&compiler->var_table, name);
     if (varID == BARANIUM_INVALID_INDEX) // lookup inside a library
     {
         baranium_compiler_context* ctx = baranium_get_compiler_context();
@@ -1058,7 +1204,8 @@ void baranium_compiler_compile_ast_node(baranium_compiler* compiler, baranium_ab
         token.type == BARANIUM_SOURCE_TOKEN_TYPE_MODULO        || token.type == BARANIUM_SOURCE_TOKEN_TYPE_AND        ||
         token.type == BARANIUM_SOURCE_TOKEN_TYPE_OR            || token.type == BARANIUM_SOURCE_TOKEN_TYPE_TILDE      ||
         token.type == BARANIUM_SOURCE_TOKEN_TYPE_MINUSMINUS    || token.type == BARANIUM_SOURCE_TOKEN_TYPE_PLUSPLUS   ||
-        token.type == BARANIUM_SOURCE_TOKEN_TYPE_CARET)
+        token.type == BARANIUM_SOURCE_TOKEN_TYPE_CARET         || token.type == BARANIUM_SOURCE_TOKEN_TYPE_BITSHIFTLEFT ||
+        token.type == BARANIUM_SOURCE_TOKEN_TYPE_BITSHIFTRIGHT)
         baranium_compiler_compile_arithmetic_operation(compiler, node, 0);
 
     if (token.type == BARANIUM_SOURCE_TOKEN_TYPE_EQUALSIGN    || token.type == BARANIUM_SOURCE_TOKEN_TYPE_MODEQUAL  ||
@@ -1073,6 +1220,14 @@ void baranium_compiler_compile_ast_node(baranium_compiler* compiler, baranium_ab
         token.type == BARANIUM_SOURCE_TOKEN_TYPE_LESSTHAN  || token.type == BARANIUM_SOURCE_TOKEN_TYPE_GREATERTHAN    ||
         token.type == BARANIUM_SOURCE_TOKEN_TYPE_ANDAND    || token.type == BARANIUM_SOURCE_TOKEN_TYPE_OROR)
     {
+        baranium_compiler_code_builder_SCF(compiler);
+        baranium_compiler_compile_condition(compiler, node);
+        baranium_compiler_code_builder_PUSHCV(compiler);
+    }
+
+    if (token.type == BARANIUM_SOURCE_TOKEN_TYPE_EXCLAMATIONPOINT)
+    {
+        baranium_compiler_code_builder_SCF(compiler);
         baranium_compiler_compile_condition(compiler, node);
         baranium_compiler_code_builder_PUSHCV(compiler);
     }
@@ -1095,10 +1250,10 @@ void baranium_compiler_compile_assignment(baranium_compiler* compiler, baranium_
     const char* varName = leftToken.contents;
     index_t varID = baranium_compiler_get_id(compiler, varName, leftToken.line_number);
 
-    baranium_compiler_compile_ast_node(compiler, root->right, 0);
-
     if (root->contents.type != BARANIUM_SOURCE_TOKEN_TYPE_EQUALSIGN)
         baranium_compiler_code_builder_PUSHVAR(compiler, varID);
+
+    baranium_compiler_compile_ast_node(compiler, root->right, 0);
 
     if (root->contents.type == BARANIUM_SOURCE_TOKEN_TYPE_MODEQUAL)
         baranium_compiler_code_builder_MOD(compiler);
@@ -1122,6 +1277,10 @@ void baranium_compiler_compile_assignment(baranium_compiler* compiler, baranium_
 
 void baranium_compiler_compile_return_statement(baranium_compiler* compiler, baranium_expression_token* expression)
 {
+    // returns inside if/else bodies skip popcv, so the stack never gets cleared
+    for (size_t i = 0; i < compiler->cv_depth; i++)
+        baranium_compiler_code_builder_POPCV(compiler);
+
     if (expression->return_variable != NULL && strcmp(expression->return_variable, "") != 0)
     {
         const char* varName = expression->return_variable;
@@ -1129,7 +1288,7 @@ void baranium_compiler_compile_return_statement(baranium_compiler* compiler, bar
         baranium_compiler_code_builder_PUSHVAR(compiler, varID);
     }
     else if (expression->return_expression != NULL)
-        baranium_compiler_compile_ast_node(compiler, expression->return_expression->ast, 1);
+        baranium_compiler_compile_ast_node(compiler, expression->return_expression->ast, 0);
     else if (expression->return_type != BARANIUM_VARIABLE_TYPE_VOID)
     {
         baranium_variable_token var;
@@ -1140,12 +1299,12 @@ void baranium_compiler_compile_return_statement(baranium_compiler* compiler, bar
         baranium_compiler_compile_variable(compiler, &var);
         baranium_compiler_code_builder_PUSHVAR(compiler, 0);
         baranium_compiler_code_builder_FEM(compiler, 0);
-        baranium_symbol_table_remove(&compiler->var_table, &var);
+        baranium_symbol_table_remove(&compiler->local_table, &var);
     }
 
     // clear all currently allocated variables
-    for (size_t i = 0; i < compiler->var_table.count; i++)
-        baranium_compiler_code_builder_FEM(compiler, compiler->var_table.data[i].id);
+    for (size_t i = 0; i < compiler->local_table.count; i++)
+        baranium_compiler_code_builder_FEM(compiler, compiler->local_table.data[i].id);
 
     baranium_compiler_code_builder_RET(compiler);
 }
@@ -1192,6 +1351,26 @@ void baranium_compiler_compile_arithmetic_operation(baranium_compiler* compiler,
         return;
     }
 
+    if (lhs == NULL && rhs != NULL &&
+        (root->contents.type == BARANIUM_SOURCE_TOKEN_TYPE_MINUS ||
+         root->contents.type == BARANIUM_SOURCE_TOKEN_TYPE_PLUS  ||
+         root->contents.type == BARANIUM_SOURCE_TOKEN_TYPE_TILDE))
+    {
+        baranium_compiler_compile_ast_node(compiler, rhs, 0);
+
+        if (root->contents.type == BARANIUM_SOURCE_TOKEN_TYPE_MINUS)
+        {
+            baranium_compiler_code_builder_push_int(compiler, -1);
+            baranium_compiler_code_builder_MUL(compiler);
+        }
+        else if (root->contents.type == BARANIUM_SOURCE_TOKEN_TYPE_TILDE)
+        {
+            baranium_compiler_code_builder_push_int(compiler, -1);
+            baranium_compiler_code_builder_XOR(compiler);
+        }
+        return;
+    }
+
     if (lhs)
         baranium_compiler_compile_ast_node(compiler, lhs, 0);
     else
@@ -1224,6 +1403,24 @@ void baranium_compiler_compile_arithmetic_operation(baranium_compiler* compiler,
         baranium_compiler_code_builder_SHFTR(compiler);
 }
 
+static uint8_t baranium_compiler_is_condition_node(baranium_abstract_syntax_tree_node* node)
+{
+    baranium_source_token_type_t type = node->contents.type;
+    return type == BARANIUM_SOURCE_TOKEN_TYPE_EQUALTO   || type == BARANIUM_SOURCE_TOKEN_TYPE_NOTEQUAL     ||
+           type == BARANIUM_SOURCE_TOKEN_TYPE_LESSTHAN  || type == BARANIUM_SOURCE_TOKEN_TYPE_LESSEQUAL    ||
+           type == BARANIUM_SOURCE_TOKEN_TYPE_GREATERTHAN || type == BARANIUM_SOURCE_TOKEN_TYPE_GREATEREQUAL ||
+           type == BARANIUM_SOURCE_TOKEN_TYPE_ANDAND    || type == BARANIUM_SOURCE_TOKEN_TYPE_OROR         ||
+           type == BARANIUM_SOURCE_TOKEN_TYPE_EXCLAMATIONPOINT;
+}
+
+static void baranium_compiler_compile_truthiness(baranium_compiler* compiler, baranium_abstract_syntax_tree_node* node)
+{
+    baranium_compiler_compile_ast_node(compiler, node, 0);
+    baranium_compiler_code_builder_push_int(compiler, 0);
+    baranium_compiler_code_builder_SCF(compiler);
+    baranium_compiler_code_builder_CMP(compiler, BARANIUM_CMP_NOTEQUAL);
+}
+
 void baranium_compiler_compile_condition(baranium_compiler* compiler, baranium_abstract_syntax_tree_node* root)
 {
     if (root == NULL) return;
@@ -1231,22 +1428,57 @@ void baranium_compiler_compile_condition(baranium_compiler* compiler, baranium_a
     baranium_abstract_syntax_tree_node* lhs = root->left;
     baranium_abstract_syntax_tree_node* rhs = root->right;
 
-    if (lhs)
-        baranium_compiler_compile_ast_node(compiler, lhs, 0);
-    else
-        baranium_compiler_code_builder_push_int(compiler, 0);
+    if (!baranium_compiler_is_condition_node(root))
+    {
+        baranium_compiler_compile_truthiness(compiler, root);
+        return;
+    }
 
-    if (rhs)
-        baranium_compiler_compile_ast_node(compiler, rhs, 0);
+    if (root->contents.type == BARANIUM_SOURCE_TOKEN_TYPE_ANDAND || root->contents.type == BARANIUM_SOURCE_TOKEN_TYPE_OROR)
+    {
+        baranium_abstract_syntax_tree_node* operands[2] = { lhs, rhs };
+        for (int i = 0; i < 2; i++)
+        {
+            if (operands[i] == NULL)
+                baranium_compiler_code_builder_push_bool(compiler, 0);
+            else if (baranium_compiler_is_condition_node(operands[i]))
+                baranium_compiler_compile_ast_node(compiler, operands[i], 0);
+            else
+            {
+                baranium_compiler_compile_truthiness(compiler, operands[i]);
+                baranium_compiler_code_builder_PUSHCV(compiler);
+            }
+        }
+    }
     else
-        baranium_compiler_code_builder_push_int(compiler, 0);
+    {
+        if (lhs)
+            baranium_compiler_compile_ast_node(compiler, lhs, 0);
+        else
+            baranium_compiler_code_builder_push_int(compiler, 0);
 
+        if (rhs)
+            baranium_compiler_compile_ast_node(compiler, rhs, 0);
+        else
+            baranium_compiler_code_builder_push_int(compiler, 0);
+    }
+
+    baranium_compiler_code_builder_SCF(compiler);
     if (root->contents.type == BARANIUM_SOURCE_TOKEN_TYPE_ANDAND)
         baranium_compiler_code_builder_CMPC(compiler, BARANIUM_CMP_AND);
     else if (root->contents.type == BARANIUM_SOURCE_TOKEN_TYPE_OROR)
         baranium_compiler_code_builder_CMPC(compiler, BARANIUM_CMP_OR);
     else
         baranium_compiler_code_builder_CMP(compiler, baranium_compiler_get_compare_method(root->contents.type));
+}
+
+static void baranium_compiler_emit_loop_exit_cleanup(baranium_compiler* compiler)
+{
+    for (size_t i = compiler->loop_cv_depth; i < compiler->cv_depth; i++)
+        baranium_compiler_code_builder_POPCV(compiler);
+
+    for (size_t i = compiler->loop_local_count; i < compiler->local_table.count; i++)
+        baranium_compiler_code_builder_FEM(compiler, compiler->local_table.data[i].id);
 }
 
 void baranium_compiler_compile_keyword_expression(baranium_compiler* compiler, baranium_expression_token* expression)
@@ -1288,13 +1520,28 @@ void baranium_compiler_compile_keyword_expression(baranium_compiler* compiler, b
         baranium_compiler_code_builder_DETACH(compiler);
         return;
     }
+    else if ((keyword == baranium_keywords[BARANIUM_KEYWORD_INDEX_BREAK].name ||
+              keyword == baranium_keywords[BARANIUM_KEYWORD_INDEX_CONTINUE].name) &&
+             compiler->loop_depth == 0)
+    {
+        if (!compiler->is_prediction)
+        {
+            LOGERROR("Line %d: '%s' outside of a loop", expression->line_number, keyword);
+            baranium_compiler_context* ctx = baranium_get_compiler_context();
+            if (ctx)
+                ctx->error_occurred = 1;
+        }
+        return;
+    }
     else if (keyword == baranium_keywords[BARANIUM_KEYWORD_INDEX_BREAK].name)
     {
+        baranium_compiler_emit_loop_exit_cleanup(compiler);
         baranium_compiler_code_builder_JMP(compiler, compiler->loop_end_addr);
         return;
     }
     else if (keyword == baranium_keywords[BARANIUM_KEYWORD_INDEX_CONTINUE].name)
     {
+        baranium_compiler_emit_loop_exit_cleanup(compiler);
         baranium_compiler_code_builder_JMP(compiler, compiler->loop_begin_addr);
         return;
     }
@@ -1346,16 +1593,45 @@ void baranium_compiler_compile_variables(baranium_compiler* compiler, baranium_t
     }
 }
 
-void baranium_compiler_clear_variables(baranium_compiler* compiler, baranium_token_list* variables)
+void baranium_compiler_free_locals(baranium_compiler* compiler)
 {
-    if (baranium_compiler_code_builder_returned_from_execution(compiler))
-        return;
-
-    for (size_t i = 0; i < variables->count; i++)
+    if (!baranium_compiler_code_builder_returned_from_execution(compiler))
     {
-        baranium_compiler_code_builder_FEM(compiler, variables->data[i]->id);
-        baranium_symbol_table_remove(&compiler->var_table, (baranium_variable_token*)variables->data[i]);
+        for (size_t i = 0; i < compiler->local_table.count; i++)
+            baranium_compiler_code_builder_FEM(compiler, compiler->local_table.data[i].id);
     }
+
+    baranium_symbol_table_clear(&compiler->local_table);
+}
+
+void baranium_compiler_init_prediction(baranium_compiler* prediction, baranium_compiler* compiler)
+{
+    baranium_compiler_init(prediction);
+    baranium_compiler_copy_symbols(&prediction->var_table, &compiler->var_table);
+    baranium_compiler_copy_symbols(&prediction->local_table, &compiler->local_table);
+    prediction->cv_depth = compiler->cv_depth;
+    prediction->loop_cv_depth = compiler->loop_cv_depth;
+    prediction->loop_local_count = compiler->loop_local_count;
+    prediction->loop_depth = compiler->loop_depth;
+    prediction->is_prediction = 1;
+}
+
+void baranium_compiler_compile_block(baranium_compiler* compiler, baranium_token_list* tokens)
+{
+    size_t localsBefore = compiler->local_table.count;
+
+    baranium_compiler_compile(compiler, tokens);
+
+    for (size_t i = localsBefore; i < compiler->local_table.count; i++)
+        baranium_compiler_code_builder_FEM(compiler, compiler->local_table.data[i].id);
+
+    compiler->local_table.count = localsBefore;
+}
+
+void baranium_compiler_copy_symbols(baranium_symbol_table* dst, baranium_symbol_table* src)
+{
+    for (size_t i = 0; i < src->count; i++)
+        baranium_symbol_table_add_from_name_and_id(dst, src->data[i].name, src->data[i].id);
 }
 
 void baranium_compiler_compile(baranium_compiler* compiler, baranium_token_list* tokens)
@@ -1435,6 +1711,7 @@ void baranium_compiler_code_builder_dispose(baranium_compiler* compiler)
 void baranium_compiler_code_builder_clear(baranium_compiler* compiler)
 {
     compiler->code_length = 0;
+    compiler->last_ret_end = 0;
 }
 
 uint8_t baranium_compiler_code_builder_returned_from_execution(baranium_compiler* compiler)
@@ -1442,7 +1719,7 @@ uint8_t baranium_compiler_code_builder_returned_from_execution(baranium_compiler
     if (compiler->code_length == 0 || compiler->code == NULL)
         return 1;
 
-    return compiler->code[compiler->code_length-1] == 0x0F;
+    return compiler->last_ret_end == compiler->code_length;
 }
 
 void baranium_compiler_code_builder_push_string(baranium_compiler* compiler, const char* str)
@@ -1602,6 +1879,7 @@ void baranium_compiler_code_builder_CALL(baranium_compiler* compiler, index_t id
 void baranium_compiler_code_builder_RET(baranium_compiler* compiler)
 {
     baranium_compiler_code_builder_push(compiler, 0x0F);
+    compiler->last_ret_end = compiler->code_length;
 }
 
 void baranium_compiler_code_builder_JMP(baranium_compiler* compiler, uint64_t addr)
@@ -1676,8 +1954,9 @@ void baranium_compiler_code_builder_SET(baranium_compiler* compiler, index_t id,
         dataPtr = data.ptr;
     for (size_t i = 0; i < size; i++)
     {
-        baranium_compiler_code_builder_push(compiler, *dataPtr);
-        dataPtr++;
+        baranium_compiler_code_builder_push(compiler, dataPtr ? *dataPtr : 0);
+        if (dataPtr)
+            dataPtr++;
     }
 }
 

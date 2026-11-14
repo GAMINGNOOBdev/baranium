@@ -24,8 +24,10 @@ extern "C" {
 #define BARANIUM_BINDING_POWER_BITWISEOPERATION     (power_t)6   // bitwise operations almost always go first, stuff like "|", "^", "&", "~"
 #define BARANIUM_BINDING_POWER_PREFIX               (power_t)7   // generic prefix
 #define BARANIUM_BINDING_POWER_POSTFIX              (power_t)8   // generic postifx
-#define BARANIUM_BINDING_POWER_INDEXINGOPERATION    (power_t)9   // array indexing
-#define BARANIUM_BINDING_POWER_FUNCTIONCALL         (power_t)10  // function call
+#define BARANIUM_BINDING_POWER_ACCESSOPERATION      (power_t)9  // accessing operation (e.g. struct.variable or array.length)
+#define BARANIUM_BINDING_POWER_INDEXINGOPERATION    (power_t)10   // array indexing
+#define BARANIUM_BINDING_POWER_FUNCTIONCALL         (power_t)11  // function call
+
 
 typedef int8_t power_t;
 

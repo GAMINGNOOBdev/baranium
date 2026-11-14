@@ -59,15 +59,6 @@ char* get_executable_working_directory(void)
     return result;
 }
 
-size_t str_index_of(const char* string, char delim)
-{
-    size_t stringLastSeperatorIndex = -1;
-    for (size_t i = 0; string[i] != 0; i++)
-        stringLastSeperatorIndex = (string[i] == delim) ? i : stringLastSeperatorIndex;
-
-    return stringLastSeperatorIndex;
-}
-
 int main(int argc, const char** argv)
 {
     int exit_code = 0;

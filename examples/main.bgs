@@ -24,6 +24,10 @@ define main()
     super_duper_awesome_shitstorm_object = "This is a test, hopefully this won't crash it again";
 
     testFunctionResult = squared(testFunctionResult);
+    bool a = 10;
+    if (a)
+        print("yo a says hi\n");
+
     squared(20);
     print("current result: ");
     print(testFunctionResult);      # should be an internal function at this point hopefully

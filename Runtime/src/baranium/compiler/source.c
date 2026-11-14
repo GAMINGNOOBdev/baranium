@@ -4,6 +4,7 @@
 #include <baranium/compiler/source_token.h>
 #include <baranium/compiler/source.h>
 #include <baranium/string_util.h>
+#include <baranium/logging.h>
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -12,6 +13,7 @@
 void baranium_source_read_line(baranium_source_token_list* _out, const char* line, int lineNumber);
 void baranium_source_read_buffer(baranium_source_token_list* _out, const char* buffer, int lineNumber, uint8_t isString);
 void baranium_source_read_letter(baranium_source_token_list* _out, char chr, int lineNumber);
+static void baranium_source_merge_float_literals(baranium_source_token_list* tokens);
 
 #if BARANIUM_PLATFORM == BARANIUM_PLATFORM_WINDOWS
 size_t baranium_getdelim(char **buffer, size_t *buffersz, FILE *stream, char delim)
@@ -227,10 +229,45 @@ void baranium_source_read_line(baranium_source_token_list* _out, const char* lin
         baranium_source_read_buffer(&line_tokens, strsubstr(line,start,end - start + 1), lineNumber, inString); // the line has to be copied in order to avoid double-free of the same address
 
 validate:
+    baranium_source_merge_float_literals(&line_tokens);
     baranium_preprocessor_assist_in_line(&line_tokens);
     baranium_source_token_list_push_list(_out, &line_tokens);
     baranium_source_token_list_dispose(&line_tokens);
     return;
+}
+
+static void baranium_source_merge_float_literals(baranium_source_token_list* tokens)
+{
+    for (size_t i = 0; i + 2 < tokens->count; i++)
+    {
+        baranium_source_token* integerPart = &tokens->data[i];
+        baranium_source_token* dot = &tokens->data[i+1];
+        baranium_source_token* fractionPart = &tokens->data[i+2];
+        if (integerPart->type != BARANIUM_SOURCE_TOKEN_TYPE_NUMBER || dot->type != BARANIUM_SOURCE_TOKEN_TYPE_DOT ||
+            fractionPart->type != BARANIUM_SOURCE_TOKEN_TYPE_NUMBER)
+            continue;
+
+        char* merged = strdup(stringf("%s.%s", integerPart->contents, fractionPart->contents));
+        if (merged == NULL)
+            continue;
+
+        baranium_compiler_context* context = baranium_get_compiler_context();
+        if (context)
+        {
+            if (baranium_string_map_get_index(&context->nametable, merged) != -1)
+            {
+                const char* existing = baranium_string_map_get(&context->nametable, merged);
+                free(merged);
+                merged = (char*)existing;
+            }
+            else
+                baranium_string_map_add_direct(&context->nametable, merged, merged);
+        }
+
+        integerPart->contents = merged;
+        baranium_source_token_list_remove(tokens, i+2);
+        baranium_source_token_list_remove(tokens, i+1);
+    }
 }
 
 void baranium_source_read_buffer(baranium_source_token_list* _out, const char* buffer, int lineNumber, uint8_t isString)

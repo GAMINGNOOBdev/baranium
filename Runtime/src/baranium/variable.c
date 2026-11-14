@@ -1,5 +1,5 @@
-#include "baranium/defines.h"
 #include <baranium/variable.h>
+#include <baranium/defines.h>
 #include <baranium/logging.h>
 #include <stdlib.h>
 #include <memory.h>
@@ -34,6 +34,8 @@ const char* baranium_variable_type_to_string(baranium_variable_type_t type)
         return "Int64";
     if (type == BARANIUM_VARIABLE_TYPE_UINT64)
         return "Uint64";
+    if (type == BARANIUM_VARIABLE_TYPE_CONTAINER)
+        return "Container";
 
     return "Invalid";
 }
@@ -72,7 +74,7 @@ size_t baranium_variable_get_size_of_type(baranium_variable_type_t type)
     case BARANIUM_VARIABLE_TYPE_INT32:
     case BARANIUM_VARIABLE_TYPE_UINT32:
         return sizeof(uint32_t); // default 32-bit integer
-    
+
     case BARANIUM_VARIABLE_TYPE_BOOL:
     case BARANIUM_VARIABLE_TYPE_INT8:
     case BARANIUM_VARIABLE_TYPE_UINT8:
@@ -85,6 +87,9 @@ size_t baranium_variable_get_size_of_type(baranium_variable_type_t type)
     case BARANIUM_VARIABLE_TYPE_INT64:
     case BARANIUM_VARIABLE_TYPE_UINT64:
         return sizeof(uint64_t);
+
+    case BARANIUM_VARIABLE_TYPE_CONTAINER:
+        return sizeof(void*);
     }
 }
 
@@ -128,7 +133,7 @@ char* baranium_variable_stringify(baranium_variable_type_t type, baranium_value_
 {
     if (type == BARANIUM_VARIABLE_TYPE_STRING)
         return value.ptr;
-    
+
     if (type == BARANIUM_VARIABLE_TYPE_BOOL)
         return value.num8 ? "true" : "false";
 

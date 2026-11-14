@@ -284,10 +284,7 @@ baranium_abstract_syntax_tree_node*  baranium_ast_prefix_operator_parser(baraniu
     memset(result, 0, sizeof(baranium_abstract_syntax_tree_node));
     result->contents = *baranium_source_token_list_current(tokens);
     baranium_source_token_type_t type;
-    uint8_t was_special_char = 0;
-    int64_t operationIndex = baranium_abstract_syntax_tree_get_operation_index(*baranium_source_token_list_current(tokens), &type, &was_special_char);
-    result->operation = operationIndex;
-    result->special_char = was_special_char;
+    result->operation = baranium_abstract_syntax_tree_get_operation_index(*baranium_source_token_list_current(tokens), &type, &result->special_char);
     result->right = baranium_abstract_syntax_tree_parse_tokens(tokens, BARANIUM_BINDING_POWER_PREFIX);
     return result;
 }
@@ -300,18 +297,13 @@ baranium_abstract_syntax_tree_node* baranium_ast_indecrement_operator_parser(bar
     memset(result, 0, sizeof(baranium_abstract_syntax_tree_node));
     result->contents = *baranium_source_token_list_current(tokens);
     baranium_source_token_type_t type;
-    uint8_t was_special_char = 0;
-    int64_t operationIndex = baranium_abstract_syntax_tree_get_operation_index(result->contents, &type, &was_special_char);
-    result->operation = operationIndex;
-    result->special_char = was_special_char;
+    result->operation = baranium_abstract_syntax_tree_get_operation_index(result->contents, &type, &result->special_char);
     result->left = (baranium_abstract_syntax_tree_node*)malloc(sizeof(baranium_abstract_syntax_tree_node));
     if (result->left == NULL)
         return NULL;
     memset(result->left, 0, sizeof(baranium_abstract_syntax_tree_node));
     result->left->contents = *baranium_source_token_list_next(tokens);
-    operationIndex = baranium_abstract_syntax_tree_get_operation_index(result->left->contents, &type, &was_special_char);
-    result->left->operation = operationIndex;
-    result->left->special_char = was_special_char;
+    result->left->operation = baranium_abstract_syntax_tree_get_operation_index(result->left->contents, &type, &result->left->special_char);
 
     if (result->left->contents.type != BARANIUM_SOURCE_TOKEN_TYPE_TEXT)
     {
@@ -333,18 +325,13 @@ baranium_abstract_syntax_tree_node* baranium_ast_array_length_operator_parser(ba
     memset(result, 0, sizeof(baranium_abstract_syntax_tree_node));
     result->contents = *baranium_source_token_list_current(tokens);
     baranium_source_token_type_t type;
-    uint8_t was_special_char = 0;
-    int64_t operationIndex = baranium_abstract_syntax_tree_get_operation_index(result->contents, &type, &was_special_char);
-    result->operation = operationIndex;
-    result->special_char = was_special_char;
+    result->operation = baranium_abstract_syntax_tree_get_operation_index(result->contents, &type, &result->special_char);
     result->left = (baranium_abstract_syntax_tree_node*)malloc(sizeof(baranium_abstract_syntax_tree_node));
     if (result->left == NULL)
         return NULL;
     memset(result->left, 0, sizeof(baranium_abstract_syntax_tree_node));
     result->left->contents = *baranium_source_token_list_next(tokens);
-    operationIndex = baranium_abstract_syntax_tree_get_operation_index(result->left->contents, &type, &was_special_char);
-    result->left->operation = operationIndex;
-    result->left->special_char = was_special_char;
+    result->left->operation = baranium_abstract_syntax_tree_get_operation_index(result->left->contents, &type, &result->left->special_char);
 
     if (result->left->contents.type != BARANIUM_SOURCE_TOKEN_TYPE_TEXT)
     {
@@ -387,10 +374,7 @@ baranium_abstract_syntax_tree_node* baranium_ast_array_indexing_parser(baranium_
     if (parent_node != NULL)
         free(parent_node);
     baranium_source_token_type_t type;
-    uint8_t was_special_char = 0;
-    int64_t operation_index = baranium_abstract_syntax_tree_get_operation_index(result->contents, &type, &was_special_char);
-    result->operation = operation_index;
-    result->special_char = was_special_char;
+    result->operation = baranium_abstract_syntax_tree_get_operation_index(result->contents, &type, &result->special_char);
 
     if (!baranium_source_token_list_next_matches(tokens, BARANIUM_SOURCE_TOKEN_TYPE_BRACKETCLOSE))
     {
@@ -406,18 +390,52 @@ baranium_abstract_syntax_tree_node* baranium_ast_array_indexing_parser(baranium_
         }
     }
     else
-    {
         baranium_abstract_syntax_tree_node_list_add(&result->sub_nodes, NULL);
-    }
 
     return result;
 }
 
 baranium_abstract_syntax_tree_node* baranium_ast_array_initialization_parser(baranium_source_token_list* tokens, baranium_abstract_syntax_tree_node* parent_node, power_t _)
 {
-    /// TODO: --- implement ---
-    LOGWARNING("NOT IMPLEMENTED");
-    return NULL;
+    baranium_abstract_syntax_tree_node* result = (baranium_abstract_syntax_tree_node*)malloc(sizeof(baranium_abstract_syntax_tree_node));
+    if (result == NULL)
+        return NULL;
+    memset(result, 0, sizeof(baranium_abstract_syntax_tree_node));
+
+    if (parent_node != NULL)
+    {
+        memcpy(result, parent_node, sizeof(baranium_abstract_syntax_tree_node));
+        free(parent_node);
+    }
+
+    baranium_source_token_type_t type;
+    result->operation = baranium_abstract_syntax_tree_get_operation_index(result->contents, &type, &result->special_char);
+
+    if (!baranium_source_token_list_next_matches(tokens, BARANIUM_SOURCE_TOKEN_TYPE_CURLYBRACKETCLOSE))
+    {
+        baranium_source_token* next = NULL;
+        do
+        {
+            next = baranium_source_token_list_peek(tokens);
+            if (next && next->type == BARANIUM_SOURCE_TOKEN_TYPE_CURLYBRACKETCLOSE)
+                break;
+            baranium_abstract_syntax_tree_node* sub_node = baranium_abstract_syntax_tree_parse_tokens(tokens, BARANIUM_BINDING_POWER_NONE);
+            baranium_abstract_syntax_tree_node_list_add(&result->sub_nodes, sub_node);
+        }
+        while (baranium_source_token_list_next_matches(tokens, BARANIUM_SOURCE_TOKEN_TYPE_COMMA));
+        if (!baranium_source_token_list_next_matches(tokens, BARANIUM_SOURCE_TOKEN_TYPE_CURLYBRACKETCLOSE))
+        {
+            LOGERROR("Line %d: Missing '}'", baranium_source_token_list_current(tokens)->line_number);
+            baranium_compiler_context* ctx = baranium_get_compiler_context();
+            if (ctx)
+                ctx->error_occurred = 1;
+            return NULL;
+        }
+    }
+    else
+        baranium_abstract_syntax_tree_node_list_add(&result->sub_nodes, NULL);
+
+    return result;
 }
 
 baranium_abstract_syntax_tree_node* baranium_ast_function_call_parser(baranium_source_token_list* tokens, baranium_abstract_syntax_tree_node* parent_node, power_t _)
@@ -432,10 +450,7 @@ baranium_abstract_syntax_tree_node* baranium_ast_function_call_parser(baranium_s
     if (parent_node != NULL)
         free(parent_node);
     baranium_source_token_type_t type;
-    uint8_t was_special_char = 0;
-    int64_t operationIndex = baranium_abstract_syntax_tree_get_operation_index(result->contents, &type, &was_special_char);
-    result->operation = operationIndex;
-    result->special_char = was_special_char;
+    result->operation = baranium_abstract_syntax_tree_get_operation_index(result->contents, &type, &result->special_char);
 
     if (!baranium_source_token_list_next_matches(tokens, BARANIUM_SOURCE_TOKEN_TYPE_PARENTHESISCLOSE))
     {
@@ -454,9 +469,7 @@ baranium_abstract_syntax_tree_node* baranium_ast_function_call_parser(baranium_s
         }
     }
     else
-    {
         baranium_abstract_syntax_tree_node_list_add(&result->sub_nodes, NULL);
-    }
 
     return result;
 }
@@ -469,10 +482,7 @@ baranium_abstract_syntax_tree_node* baranium_ast_comparison_operator_parser(bara
     memset(result, 0, sizeof(baranium_abstract_syntax_tree_node));
     result->contents = *baranium_source_token_list_current(tokens);
     baranium_source_token_type_t type;
-    uint8_t was_special_char = 0;
-    int64_t operationIndex = baranium_abstract_syntax_tree_get_operation_index(*baranium_source_token_list_current(tokens), &type, &was_special_char);
-    result->operation = operationIndex;
-    result->special_char = was_special_char;
+    result->operation = baranium_abstract_syntax_tree_get_operation_index(*baranium_source_token_list_current(tokens), &type, &result->special_char);
     result->right = baranium_abstract_syntax_tree_parse_tokens(tokens, BARANIUM_BINDING_POWER_COMBINEDCOMPARISON);
 
     result->left = (baranium_abstract_syntax_tree_node*)malloc(sizeof(baranium_abstract_syntax_tree_node));
@@ -491,27 +501,41 @@ baranium_abstract_syntax_tree_node* baranium_ast_combined_comparison_operator_pa
     baranium_abstract_syntax_tree_node* result = (baranium_abstract_syntax_tree_node*)malloc(sizeof(baranium_abstract_syntax_tree_node));
     if (result == NULL)
         return NULL;
+    if (parent_node == NULL)
+    {
+        LOGERROR("Line %d: Missing left operand for '%s'", result->contents.line_number, result->contents.contents);
+        baranium_compiler_context* ctx = baranium_get_compiler_context();
+        if (ctx)
+            ctx->error_occurred = 1;
+        free(result);
+        return NULL;
+    }
     memset(result, 0, sizeof(baranium_abstract_syntax_tree_node));
     result->contents = *baranium_source_token_list_current(tokens);
     LOGDEBUG("Previous token: '%s'", parent_node->contents.contents);
     LOGDEBUG("Current token: '%s'", result->contents.contents);
     LOGDEBUG("Next token: '%s'", baranium_source_token_list_peek(tokens)->contents);
     baranium_source_token_type_t type;
-    uint8_t was_special_char = 0;
-    int64_t operationIndex = baranium_abstract_syntax_tree_get_operation_index(*baranium_source_token_list_current(tokens), &type, &was_special_char);
-    result->operation = operationIndex;
-    result->special_char = was_special_char;
+    result->operation = baranium_abstract_syntax_tree_get_operation_index(*baranium_source_token_list_current(tokens), &type, &result->special_char);
     result->right = baranium_abstract_syntax_tree_parse_tokens(tokens, BARANIUM_BINDING_POWER_NONE);
 
     result->left = (baranium_abstract_syntax_tree_node*)malloc(sizeof(baranium_abstract_syntax_tree_node));
     if (result->left == NULL)
         return NULL;
-    // copy the parent node, which will probably be the function name, well hopefully
+
     memcpy(result->left, parent_node, sizeof(baranium_abstract_syntax_tree_node));
     if (parent_node != NULL)
         free(parent_node);
 
     LOGDEBUG("left token: %s", result->left->contents.contents);
+    if (result->right == NULL)
+    {
+        LOGERROR("Line %d: Missing or invalid right operand for '%s'", result->contents.line_number, result->contents.contents);
+        baranium_compiler_context* ctx = baranium_get_compiler_context();
+        if (ctx)
+            ctx->error_occurred = 1;
+        return NULL;
+    }
     LOGDEBUG("right token: %s", result->right->contents.contents);
     return result;
 }
@@ -521,19 +545,17 @@ baranium_abstract_syntax_tree_node* baranium_ast_infix_operator_parser(baranium_
     baranium_abstract_syntax_tree_node* result = (baranium_abstract_syntax_tree_node*)malloc(sizeof(baranium_abstract_syntax_tree_node));
     if (result == NULL)
         return NULL;
+
     memset(result, 0, sizeof(baranium_abstract_syntax_tree_node));
     result->contents = *baranium_source_token_list_current(tokens);
     baranium_source_token_type_t type;
-    uint8_t was_special_char = 0;
-    int64_t operationIndex = baranium_abstract_syntax_tree_get_operation_index(*baranium_source_token_list_current(tokens), &type, &was_special_char);
-    result->operation = operationIndex;
-    result->special_char = was_special_char;
+    result->operation = baranium_abstract_syntax_tree_get_operation_index(*baranium_source_token_list_current(tokens), &type, &result->special_char);
     result->right = baranium_abstract_syntax_tree_parse_tokens(tokens, power);
 
     result->left = (baranium_abstract_syntax_tree_node*)malloc(sizeof(baranium_abstract_syntax_tree_node));
     if (result->left == NULL)
         return NULL;
-    // copy the parent node, which will probably be the function name, well hopefully
+
     memcpy(result->left, parent_node, sizeof(baranium_abstract_syntax_tree_node));
     if (parent_node != NULL)
         free(parent_node);
@@ -561,13 +583,11 @@ baranium_abstract_syntax_tree_node* baranium_ast_assignment_operator_parser(bara
     baranium_abstract_syntax_tree_node* result = (baranium_abstract_syntax_tree_node*)malloc(sizeof(baranium_abstract_syntax_tree_node));
     if (result == NULL)
         return NULL;
+
     memset(result, 0, sizeof(baranium_abstract_syntax_tree_node));
     result->contents = *baranium_source_token_list_current(tokens);
     baranium_source_token_type_t type;
-    uint8_t was_special_char = 0;
-    int64_t operationIndex = baranium_abstract_syntax_tree_get_operation_index(*baranium_source_token_list_current(tokens), &type, &was_special_char);
-    result->operation = operationIndex;
-    result->special_char = was_special_char;
+    result->operation = baranium_abstract_syntax_tree_get_operation_index(*baranium_source_token_list_current(tokens), &type, &result->special_char);
     result->right = baranium_abstract_syntax_tree_parse_tokens(tokens, BARANIUM_BINDING_POWER_NONE);
 
     result->left = (baranium_abstract_syntax_tree_node*)malloc(sizeof(baranium_abstract_syntax_tree_node));
@@ -576,12 +596,17 @@ baranium_abstract_syntax_tree_node* baranium_ast_assignment_operator_parser(bara
         free(result);
         return NULL;
     }
-    // copy the parent node, which will probably be the function name, well hopefully
+
     memcpy(result->left, parent_node, sizeof(baranium_abstract_syntax_tree_node));
     if (parent_node != NULL)
         free(parent_node);
 
     return result;
+}
+
+baranium_abstract_syntax_tree_node* baranium_ast_access_operator_parser(baranium_source_token_list* tokens, baranium_abstract_syntax_tree_node* parent_node, power_t power)
+{
+    return baranium_ast_infix_operator_parser(tokens, parent_node, power);
 }
 
 baranium_abstract_syntax_tree_node* baranium_ast_postfix_operator_parser(baranium_source_token_list* tokens, baranium_abstract_syntax_tree_node* parent_node, power_t _)
@@ -731,6 +756,12 @@ void baranium_abstract_syntax_tree_init(void)
     baranium_abstract_syntax_tree_register_infix(BARANIUM_SOURCE_TOKEN_TYPE_MULEQUAL, BARANIUM_BINDING_POWER_ASSIGNMENT, baranium_ast_assignment_operator_parser);
     baranium_abstract_syntax_tree_register_infix(BARANIUM_SOURCE_TOKEN_TYPE_DIVEQUAL, BARANIUM_BINDING_POWER_ASSIGNMENT, baranium_ast_assignment_operator_parser);
     baranium_abstract_syntax_tree_register_infix(BARANIUM_SOURCE_TOKEN_TYPE_MODEQUAL, BARANIUM_BINDING_POWER_ASSIGNMENT, baranium_ast_assignment_operator_parser);
+
+    ///////////////////////
+    /// Access operator ///
+    ///////////////////////
+
+    baranium_abstract_syntax_tree_register_infix(BARANIUM_SOURCE_TOKEN_TYPE_DOT, BARANIUM_BINDING_POWER_ACCESSOPERATION, baranium_ast_access_operator_parser);
 
     /////////////////////////
     /// Postfix operators ///

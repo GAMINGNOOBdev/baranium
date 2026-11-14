@@ -34,11 +34,11 @@ extern "C" {
     if (expectedVariableMinimum != 0) assert((dataptr != NULL) && (datatypes != NULL))
 
 #define BARANIUM_CALLBACK_GET_VARIABLE(name, target_type, param_index) \
-    baranium_compiled_variable name = {0,{0},0}; \
+    baranium_compiled_variable name = {{0},0,{0},0,0}; \
     if (param_index >= 0 && param_index < count && datatypes[count-1-param_index] != BARANIUM_VARIABLE_TYPE_VOID && datatypes[count-1-param_index] != BARANIUM_VARIABLE_TYPE_INVALID) \
     {\
         size_t dataSize = baranium_variable_get_size_of_type(datatypes[count-1-param_index]); \
-        name = (baranium_compiled_variable){.type=datatypes[count-1-param_index], .value=dataptr[count-1-param_index], .size=dataSize}; \
+        name = (baranium_compiled_variable){.type_inherits={0}, .type=datatypes[count-1-param_index], .value=dataptr[count-1-param_index], .array_size=0, .size=dataSize}; \
         if (dataSize == (size_t)-1) \
             name.size = strlen((const char*)dataptr[count-1-param_index].ptr); \
         baranium_compiled_variable_convert_to_type(&name, target_type); \
@@ -48,11 +48,11 @@ extern "C" {
 
 #define BARANIUM_CALLBACK_GET_VARIABLE_VALUE(type_def, name, defaultvalue, target_type, param_index) \
     type_def name = defaultvalue; \
-    baranium_compiled_variable variable_##name = {0,{0},0}; \
+    baranium_compiled_variable variable_##name = {{0},0,{0},0,0}; \
     if (param_index >= 0 && param_index < count && datatypes[count-1-param_index] != BARANIUM_VARIABLE_TYPE_VOID && datatypes[count-1-param_index] != BARANIUM_VARIABLE_TYPE_INVALID) \
     {\
         size_t dataSize = baranium_variable_get_size_of_type(datatypes[count-1-param_index]); \
-        variable_##name = (baranium_compiled_variable){.type=datatypes[count-1-param_index], .value=dataptr[count-1-param_index], .size=dataSize}; \
+        variable_##name = (baranium_compiled_variable){.type_inherits={0}, .type=datatypes[count-1-param_index], .value=dataptr[count-1-param_index], .array_size=0, .size=dataSize}; \
         if (dataSize == (size_t)-1) \
             variable_##name.size = strlen((const char*)dataptr[count-1-param_index].ptr); \
         baranium_compiled_variable_convert_to_type(&variable_##name, target_type); \

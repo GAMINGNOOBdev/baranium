@@ -13,7 +13,7 @@ void baranium_symbol_table_init(baranium_symbol_table* table)
 
 void baranium_symbol_table_dispose(baranium_symbol_table* table)
 {
-    if (table == NULL || table->data == NULL || table->count == 0)
+    if (table == NULL || table->data == NULL)
         return;
 
     free(table->data);
@@ -42,7 +42,7 @@ index_t baranium_symbol_table_lookup(baranium_symbol_table* table, const char* n
 
 const char* baranium_symbol_table_lookup_name(baranium_symbol_table* table, index_t id)
 {
-    if (table == NULL || id == BARANIUM_INVALID_INDEX || table->data == NULL || table->count)
+    if (table == NULL || id == BARANIUM_INVALID_INDEX || table->data == NULL || table->count == 0)
         return NULL;
 
     for (size_t i = 0; i < table->count; i++)
@@ -80,7 +80,7 @@ void baranium_symbol_table_add_from_name_and_id(baranium_symbol_table* table, co
 
 void baranium_symbol_table_remove(baranium_symbol_table* table, baranium_variable_token* var)
 {
-    if (table == NULL || var == NULL || var->base.id == BARANIUM_INVALID_INDEX || table->data == NULL || table->count)
+    if (table == NULL || var == NULL || var->base.id == BARANIUM_INVALID_INDEX || table->data == NULL || table->count == 0)
         return;
 
     size_t index = -1;

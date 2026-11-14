@@ -2,7 +2,6 @@
 #include <baranium/logging.h>
 #include <operations.h>
 #include <commands.h>
-#include <string.h>
 #include <stdio.h>
 #include <util.h>
 
@@ -38,15 +37,6 @@ void print_help_message(void)
         LOGINFO("\t%s\t%s", op.name, op.description);
     }
     LOGINFO("");
-}
-
-size_t str_index_of(const char* string, char delim)
-{
-    size_t stringLastSeperatorIndex = -1;
-    for (size_t i = 0; string[i] != 0; i++)
-        stringLastSeperatorIndex = (string[i] == delim) ? i : stringLastSeperatorIndex;
-
-    return stringLastSeperatorIndex;
 }
 
 int main(int argc, const char* argv[])

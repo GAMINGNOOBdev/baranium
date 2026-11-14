@@ -117,7 +117,7 @@ void baranium_compiled_variable_push_to_stack(bcpu* cpu, baranium_compiled_varia
         void* valPtr;
         for (index = 0; index * 8 < size; index++)
         {
-            if (leftOverSize < 8)
+            if (leftOverSize <= 8)
                 break;
             valPtr = (void*)((uint64_t)value + index*8);
             memcpy(&data, valPtr, 8);
@@ -465,6 +465,8 @@ int baranium_compiled_variable_as_object(baranium_compiled_variable* var)
         val = (int64_t)var->value.num32;
     else if (var->type == BARANIUM_VARIABLE_TYPE_STRING && string_is_number(var->value.str))
         val = (int64_t)string_to_number(var->value.str);
+    else if (var->type == BARANIUM_VARIABLE_TYPE_BOOL)
+        val = (int64_t)var->value.num8;
     else if (var->type == BARANIUM_VARIABLE_TYPE_INT8)
         val = (int64_t)var->value.snum8;
     else if (var->type == BARANIUM_VARIABLE_TYPE_UINT8)
@@ -491,7 +493,7 @@ int baranium_compiled_variable_as_float(baranium_compiled_variable* var)
     int result = 1;
 
     if (var->type == BARANIUM_VARIABLE_TYPE_INT32)
-        val = (float)var->value.num32;
+        val = (float)var->value.snum32;
     else if (var->type == BARANIUM_VARIABLE_TYPE_UINT32)
         val = (float)var->value.num32;
     else if (var->type == BARANIUM_VARIABLE_TYPE_STRING && string_is_number(var->value.str))
@@ -524,7 +526,7 @@ int baranium_compiled_variable_as_double(baranium_compiled_variable* var)
     int result = 1;
 
     if (var->type == BARANIUM_VARIABLE_TYPE_INT32)
-        val = (double)var->value.num32;
+        val = (double)var->value.snum32;
     else if (var->type == BARANIUM_VARIABLE_TYPE_UINT32)
         val = (double)var->value.num32;
     else if (var->type == BARANIUM_VARIABLE_TYPE_STRING && string_is_number(var->value.str))
@@ -824,7 +826,7 @@ int baranium_compiled_variable_as_int64(baranium_compiled_variable* var)
     else if (var->type == BARANIUM_VARIABLE_TYPE_FLOAT)
         val = (int64_t)var->value.numfloat;
     else if (var->type == BARANIUM_VARIABLE_TYPE_INT32)
-        val = (int64_t)var->value.num32;
+        val = (int64_t)var->value.snum32;
     else if (var->type == BARANIUM_VARIABLE_TYPE_UINT32)
         val = (int64_t)var->value.num32;
     else if (var->type == BARANIUM_VARIABLE_TYPE_STRING && string_is_number(var->value.str))
@@ -861,7 +863,7 @@ int baranium_compiled_variable_as_uint64(baranium_compiled_variable* var)
     else if (var->type == BARANIUM_VARIABLE_TYPE_FLOAT)
         val = (uint64_t)var->value.numfloat;
     else if (var->type == BARANIUM_VARIABLE_TYPE_INT32)
-        val = (uint64_t)var->value.num32;
+        val = (uint64_t)var->value.snum32;
     else if (var->type == BARANIUM_VARIABLE_TYPE_UINT32)
         val = (uint64_t)var->value.num32;
     else if (var->type == BARANIUM_VARIABLE_TYPE_STRING && string_is_number(var->value.str))
@@ -969,29 +971,37 @@ void baranium_compiled_variable_combine(baranium_compiled_variable* lhs, baraniu
 
     if (operation == BARANIUM_VARIABLE_OPERATION_ADD && resultType == BARANIUM_VARIABLE_TYPE_STRING) // very special case
     {
-        baranium_compiled_variable* string = lhs;
-        baranium_compiled_variable* non_string = rhs;
-        if (rhs->type == BARANIUM_VARIABLE_TYPE_STRING)
+        const char* leftString = baranium_variable_stringify(lhs->type, lhs->value);
+        char* result = strdup(leftString ? leftString : "");
+        const char* rightString = baranium_variable_stringify(rhs->type, rhs->value);
+        if (rightString == NULL)
+            rightString = "";
+
+        if (result == NULL)
         {
-            string = rhs;
-            non_string = lhs;
+            LOGERROR("Could not allocate memory for string concatenation");
+            return;
         }
 
-        char* string1 = baranium_variable_stringify(non_string->type, non_string->value);
-        size_t size = strlen(string->value.str) + strlen(string1) + 1;
-        string->value.ptr = realloc(string->value.ptr, size);
-        memcpy(string->value.str + strlen(string->value.str), string1, strlen(string1));
-        string->value.str[size-1] = 0;
-        string->type = BARANIUM_VARIABLE_TYPE_STRING;
-        string->size = size;
-
-        // lhs is always the resulting output
-        if (string == rhs)
+        size_t leftLength = strlen(result);
+        size_t rightLength = strlen(rightString);
+        char* resized = realloc(result, leftLength + rightLength + 1);
+        if (resized == NULL)
         {
-            baranium_compiled_variable tmp = *rhs;
-            *rhs = *lhs;
-            *lhs = tmp;
+            free(result);
+            LOGERROR("Could not allocate memory for string concatenation");
+            return;
         }
+        result = resized;
+        memcpy(result + leftLength, rightString, rightLength);
+        result[leftLength + rightLength] = 0;
+
+        if (lhs->type == BARANIUM_VARIABLE_TYPE_STRING)
+            free(lhs->value.ptr);
+
+        lhs->value.ptr = result;
+        lhs->type = BARANIUM_VARIABLE_TYPE_STRING;
+        lhs->size = leftLength + rightLength;
         return;
     }
 

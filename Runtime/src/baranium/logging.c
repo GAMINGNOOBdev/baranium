@@ -78,32 +78,33 @@ void log_set_stream(FILE* stream)
     logging_log_messages_output_stream = stream;
 }
 
-static char mLastLogMessage[4096];
-static char mLastLogMessageRepeats = 0;
+static char logging_last_log_message[4096];
+static char logging_last_log_repeats = 0;
 void log_msg(loglevel_t lvl, const char* msg, const char* file, int line)
 {
     if (lvl >= LOG_COLOR_COUNT - 1 || msg == NULL) return;
     if (!logging_debug_messages_enabled && lvl == LOGLEVEL_DEBUG) return;
 
-    if (strcmp(mLastLogMessage, msg) == 0)
+    if (strcmp(logging_last_log_message, msg) == 0)
     {
-        if (mLastLogMessageRepeats < 4)
-            mLastLogMessageRepeats++;
-        else if (mLastLogMessageRepeats == 4)
-        {
-            LOGINFO("Last message repeated 5 times, skipping repeats...");
-            strcpy(mLastLogMessage, msg);
-            mLastLogMessageRepeats++;
-            return;
-        }
-        else
-            return;
+        logging_last_log_repeats++;
+        return;
     }
     else
     {
-        strcpy(mLastLogMessage, msg);
-        mLastLogMessageRepeats = 0;
+        if (logging_last_log_repeats != 0)
+        {
+            size_t tmp = logging_last_log_repeats;
+            logging_last_log_repeats = 0;
+            size_t len = strlen(msg);
+            char buf[4096] = {};
+            strncpy(buf, msg, len);
+            log_msg(LOGLEVEL_WARNING, logstringf("last message was repeated %ld times", tmp), __FILE_NAME__, __LINE__);
+            strncpy((char*)msg, buf, len);
+        }
     }
+
+    strncpy(logging_last_log_message, msg, strlen(msg) <= 4095 ? strlen(msg) : 4095 );
 
     time_t local_time = time(NULL);
     struct tm* tm = localtime(&local_time);

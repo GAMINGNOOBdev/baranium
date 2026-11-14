@@ -44,6 +44,8 @@ set(baraniumSources
 add_library(baranium SHARED ${baraniumSources})
 add_library(baranium-s STATIC ${baraniumSources})
 target_compile_definitions(baranium PUBLIC BARANIUM_DYNAMIC)
+install(TARGETS baranium RUNTIME DESTINATION lib)
+install(TARGETS baranium-s RUNTIME DESTINATION lib)
 
 if( MSVC )
     if(${CMAKE_VERSION} VERSION_LESS "3.6.0")

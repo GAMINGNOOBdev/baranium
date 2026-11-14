@@ -47,6 +47,12 @@ void baranium_if_else_token_parse(baranium_if_else_token* ifelsetoken, baranium_
             continue;
         }
 
+        if (token->special_index >= BARANIUM_KEYWORD_INDEX_DO && token->special_index <= BARANIUM_KEYWORD_INDEX_WHILE)
+        {
+            baranium_token_parser_parse_loop(&index, token, &ifelsetoken->inner_tokens, &ifelsetoken->tokens, global_tokens);
+            continue;
+        }
+
         if (token->special_index == BARANIUM_KEYWORD_INDEX_IF)
         {
             baranium_token_parser_parse_if_statement(&index, token, &ifelsetoken->inner_tokens, &ifelsetoken->tokens, global_tokens);

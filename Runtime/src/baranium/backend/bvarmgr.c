@@ -133,8 +133,8 @@ bvarmgr_n* bvarmgr_get(bvarmgr* obj, index_t id)
     if (!obj->start)
         return NULL;
 
-    bvarmgr_n* entry = obj->start;
-    for (; entry != NULL; entry = entry->next)
+    bvarmgr_n* entry = obj->end;
+    for (; entry != NULL; entry = entry->prev)
     {
         if (entry->variable != NULL)
             if (entry->variable->id == id)
@@ -171,7 +171,7 @@ void bvarmgr_dealloc(bvarmgr* obj, index_t id)
         return;
 
     bvarmgr_n* foundEntry = NULL;
-    for (bvarmgr_n* entry = obj->start; entry != NULL; entry = entry->next)
+    for (bvarmgr_n* entry = obj->end; entry != NULL; entry = entry->prev)
     {
         if (!bvarmgr_entry_matches(entry, id))
             continue;

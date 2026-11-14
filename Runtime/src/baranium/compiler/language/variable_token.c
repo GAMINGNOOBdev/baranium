@@ -62,6 +62,8 @@ baranium_variable_type_t baranium_variable_predict_type(baranium_source_token_li
             return BARANIUM_VARIABLE_TYPE_INVALID;
 
         baranium_source_token* secondToken = baranium_source_token_list_get(tokens, tokenIndex++);
+        if (secondToken->type == BARANIUM_SOURCE_TOKEN_TYPE_NUMBER && strchr(secondToken->contents, '.') != NULL)
+            return BARANIUM_VARIABLE_TYPE_FLOAT;
         if (secondToken->type == BARANIUM_SOURCE_TOKEN_TYPE_NUMBER)
         {
             if (tokenIndex+1 < tokens->count)
@@ -76,6 +78,8 @@ baranium_variable_type_t baranium_variable_predict_type(baranium_source_token_li
 
     if (first_token->type == BARANIUM_SOURCE_TOKEN_TYPE_NUMBER)
     {
+        if (strchr(first_token->contents, '.') != NULL)
+            return BARANIUM_VARIABLE_TYPE_FLOAT;
         if (tokenIndex >= tokens->count)
             return BARANIUM_VARIABLE_TYPE_UINT32;
 

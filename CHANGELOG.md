@@ -31,3 +31,16 @@
 
 ## Fixes
 - Project manager now no longer crashes due to invalid pointers
+
+## v2026.11.14
+
+## Additions
+- initial architecture for arrays and later on structs
+
+## Fixes
+- idk man a bunch of stuff
+- scopes work properly
+- shadowing for variables
+- actually working arithmetics and token parsing (yea fr this time.)
+- compiler works
+- arrays dont yet so pls gimme a bit

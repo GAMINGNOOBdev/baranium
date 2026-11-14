@@ -61,13 +61,14 @@ extern "C" {
 
 typedef union baranium_value_t
 {
+    uint64_t num64; // has to be up here so that it wont have uninitialized data somehow
+
     float numfloat;
     double numdouble;
 
     uint8_t num8;
     uint16_t num16;
     uint32_t num32;
-    uint64_t num64;
 
     int8_t snum8;
     int16_t snum16;

@@ -144,11 +144,11 @@ char* get_executable_working_directory(void)
 
 size_t str_index_of(const char* string, char delim)
 {
-    size_t stringLastSeperatorIndex = -1;
-    for (size_t i = 0; string[i] != 0; i++)
-        stringLastSeperatorIndex = (string[i] == delim) ? i : stringLastSeperatorIndex;
+    char* s = strrchr(string, delim);
+    if (s == NULL)
+        return -1;
 
-    return stringLastSeperatorIndex;
+    return s - string;
 }
 
 int main(const int argc, const char** argv)

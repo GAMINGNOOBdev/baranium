@@ -32,7 +32,7 @@ void baranium_function_call(baranium_function* function, baranium_function_call_
 
     if (!runtime || !function)
         return;
-    
+
     if (runtime->cpu->kill_triggered)
         return;
 
@@ -47,7 +47,7 @@ void baranium_function_call(baranium_function* function, baranium_function_call_
     runtime->cpu->ip = 0;
 
     // only works if data.count is greater zero anyways
-    baranium_compiled_variable temp = {BARANIUM_VARIABLE_TYPE_INVALID, {0}, 0};
+    baranium_compiled_variable temp = {{0}, BARANIUM_VARIABLE_TYPE_INVALID, {0}, 0, 0};
     for (int i = 0; i < data.count; i++)
     {
         temp.type = data.types[i];
@@ -73,6 +73,7 @@ void baranium_function_call(baranium_function* function, baranium_function_call_
 
         function->return_data.value = returnValue->value;
         function->return_data.type = returnValue->type;
+        function->return_data.array_size = returnValue->array_size;
 
         baranium_compiled_variable_dispose(returnValue);
     }
@@ -81,15 +82,16 @@ void baranium_function_call(baranium_function* function, baranium_function_call_
     {
         uint64_t err = bstack_pop(runtime->cpu->stack);
         LOGERROR("Stack trace:");
-        for (size_t i = runtime->cpu->ip_stack->count; i >= 0; --i)
+        for (size_t i = 0; i < runtime->cpu->ip_stack->count; i++)
         {
-            if (i == runtime->cpu->ip_stack->count-1)
+            size_t idx = runtime->cpu->ip_stack->count - i - 1;
+            if (idx == runtime->cpu->ip_stack->count-1)
             {
-                LOGERROR("\t%current function called from %lld", runtime->cpu->ip_stack->stackptr[i]);
+                LOGERROR("\t%current function called from %lld", runtime->cpu->ip_stack->stackptr[idx]);
                 continue;
             }
 
-            LOGERROR("%lld called from %lld", runtime->cpu->ip_stack->stackptr[i+1], runtime->cpu->ip_stack->stackptr[i]);
+            LOGERROR("%lld called from %lld", runtime->cpu->ip_stack->stackptr[idx+1], runtime->cpu->ip_stack->stackptr[idx]);
         }
 
         LOGERROR("Exited with code %ld: %s", err, BARANIUM_ERROR_TO_STRING(err));

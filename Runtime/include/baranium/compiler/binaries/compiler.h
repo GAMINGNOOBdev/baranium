@@ -30,11 +30,18 @@ typedef struct
 {
     size_t loop_begin_addr; // used for `continue`
     size_t loop_end_addr; // used for `break`
+    size_t cv_depth; // number of if-chain compare values currently on stack
+    size_t loop_cv_depth; // cv_depth when innermost loop was entered
+    size_t loop_local_count; // local_table.count when the innermost loop was entered
+    size_t last_ret_end; // codelength right after most recent return (0 = none)
+    size_t loop_depth; // number of loops enclosing the code
+    uint8_t is_prediction; // for throwaway compiler so they dont report errors
 
     uint8_t* code;
     size_t code_length;
     size_t code_buffer_size;
     baranium_symbol_table var_table;
+    baranium_symbol_table local_table;
     baranium_script_section* sections;
     size_t section_buffer_size;
     size_t section_count;

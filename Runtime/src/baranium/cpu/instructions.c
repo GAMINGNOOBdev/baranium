@@ -86,7 +86,7 @@ void POPCV(bcpu* cpu)
 {
     if (!cpu) return;
 
-    baranium_compiled_variable var = {0,{0},0};
+    baranium_compiled_variable var = {0};
     baranium_compiled_variable_pop_from_stack_into_variable(cpu, &var);
     cpu->cv = var.value.num8;
 }
@@ -149,7 +149,7 @@ void PUSHVAR(bcpu* cpu)
         void* valPtr;
         for (index = 0; index * 8 < size; index++)
         {
-            if (leftOverSize < 8)
+            if (leftOverSize <= 8)
                 break;
             valPtr = (void*)((uint64_t)basevalue + index*8);
             memcpy(&data, valPtr, 8);
@@ -326,7 +326,7 @@ void JMPOFF(bcpu* cpu)
 void JMPC(bcpu* cpu)
 {
     if (!cpu) return;
-    
+
     uint64_t addr = cpu->fetch(cpu, 64);
     if (!cpu->flags.CMP) return;
     if (cpu->cv == 0)
@@ -338,7 +338,7 @@ void JMPC(bcpu* cpu)
 void JMPCOFF(bcpu* cpu)
 {
     if (!cpu) return;
-    
+
     uint16_t offset = cpu->fetch(cpu, 16);
     if (!cpu->flags.CMP) return;
     if (cpu->cv == 0)
@@ -351,180 +351,171 @@ void MOD(bcpu* cpu)
 {
     if (!cpu) return;
 
-    baranium_compiled_variable divisor = {0,{0},0};
-    baranium_compiled_variable divident = {0,{0},0};
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &divisor);
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &divident);
+    baranium_compiled_variable rhs = {0}, lhs = {0};
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &rhs);
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &lhs);
 
-    baranium_compiled_variable_combine(&divisor, &divident, BARANIUM_VARIABLE_OPERATION_MOD, divisor.type);
+    baranium_compiled_variable_combine(&lhs, &rhs, BARANIUM_VARIABLE_OPERATION_MOD, lhs.type);
 
-    baranium_compiled_variable_push_to_stack(cpu, &divisor);
-    if (divident.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(divident.value.ptr);
-    if (divisor.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(divisor.value.ptr);
+    baranium_compiled_variable_push_to_stack(cpu, &lhs);
+    if (rhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(rhs.value.ptr);
+    if (lhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(lhs.value.ptr);
 }
 
 void DIV(bcpu* cpu)
 {
     if (!cpu) return;
 
-    baranium_compiled_variable divisor = {0,{0},0};
-    baranium_compiled_variable divident = {0,{0},0};
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &divisor);
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &divident);
+    baranium_compiled_variable rhs = {0}, lhs = {0};
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &rhs);
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &lhs);
 
-    baranium_compiled_variable_combine(&divisor, &divident, BARANIUM_VARIABLE_OPERATION_DIV, divisor.type);
+    baranium_compiled_variable_combine(&lhs, &rhs, BARANIUM_VARIABLE_OPERATION_DIV, lhs.type);
 
-    baranium_compiled_variable_push_to_stack(cpu, &divisor);
-    if (divident.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(divident.value.ptr);
-    if (divisor.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(divisor.value.ptr);
+    baranium_compiled_variable_push_to_stack(cpu, &lhs);
+    if (rhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(rhs.value.ptr);
+    if (lhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(lhs.value.ptr);
 }
 
 void MUL(bcpu* cpu)
 {
     if (!cpu) return;
 
-    baranium_compiled_variable val0 = {0,{0},0};
-    baranium_compiled_variable val1 = {0,{0},0};
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &val0);
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &val1);
+    baranium_compiled_variable rhs = {0}, lhs = {0};
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &rhs);
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &lhs);
 
-    baranium_compiled_variable_combine(&val0, &val1, BARANIUM_VARIABLE_OPERATION_MUL, val0.type);
+    baranium_compiled_variable_combine(&lhs, &rhs, BARANIUM_VARIABLE_OPERATION_MUL, lhs.type);
 
-    baranium_compiled_variable_push_to_stack(cpu, &val0);
-    if (val1.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(val1.value.ptr);
-    if (val0.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(val0.value.ptr);
+    baranium_compiled_variable_push_to_stack(cpu, &lhs);
+    if (lhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(lhs.value.ptr);
+    if (rhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(rhs.value.ptr);
 }
 
 void SUB(bcpu* cpu)
 {
     if (!cpu) return;
 
-    baranium_compiled_variable val0 = {0,{0},0};
-    baranium_compiled_variable val1 = {0,{0},0};
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &val0);
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &val1);
+    baranium_compiled_variable rhs = {0}, lhs = {0};
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &rhs);
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &lhs);
 
-    baranium_compiled_variable_combine(&val0, &val1, BARANIUM_VARIABLE_OPERATION_SUB, val0.type);
+    baranium_compiled_variable_combine(&lhs, &rhs, BARANIUM_VARIABLE_OPERATION_SUB, lhs.type);
 
-    baranium_compiled_variable_push_to_stack(cpu, &val0);
-    if (val1.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(val1.value.ptr);
-    if (val0.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(val0.value.ptr);
+    baranium_compiled_variable_push_to_stack(cpu, &lhs);
+    if (lhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(lhs.value.ptr);
+    if (rhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(rhs.value.ptr);
 }
 
 void ADD(bcpu* cpu)
 {
     if (!cpu) return;
 
-    baranium_compiled_variable summand2 = {0,{0},0};
-    baranium_compiled_variable summand1 = {0,{0},0};
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &summand2);
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &summand1);
+    baranium_compiled_variable rhs = {0}, lhs = {0};
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &rhs);
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &lhs);
 
-    baranium_compiled_variable_combine(&summand2, &summand1, BARANIUM_VARIABLE_OPERATION_ADD, summand2.type);
+    baranium_compiled_variable_combine(&lhs, &rhs, BARANIUM_VARIABLE_OPERATION_ADD, lhs.type);
 
-    baranium_compiled_variable_push_to_stack(cpu, &summand2);
-    if (summand1.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(summand1.value.ptr);
-    if (summand2.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(summand2.value.ptr);
+    baranium_compiled_variable_push_to_stack(cpu, &lhs);
+    if (lhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(lhs.value.ptr);
+    if (rhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(rhs.value.ptr);
 }
 
 void AND(bcpu* cpu)
 {
     if (!cpu) return;
 
-    baranium_compiled_variable val0 = {0,{0},0};
-    baranium_compiled_variable val1 = {0,{0},0};
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &val0);
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &val1);
+    baranium_compiled_variable rhs = {0}, lhs = {0};
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &rhs);
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &lhs);
 
-    baranium_compiled_variable_combine(&val0, &val1, BARANIUM_VARIABLE_OPERATION_AND, val0.type);
+    baranium_compiled_variable_combine(&lhs, &rhs, BARANIUM_VARIABLE_OPERATION_AND, lhs.type);
 
-    baranium_compiled_variable_push_to_stack(cpu, &val0);
-    if (val1.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(val1.value.ptr);
-    if (val0.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(val0.value.ptr);
+    baranium_compiled_variable_push_to_stack(cpu, &lhs);
+    if (lhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(lhs.value.ptr);
+    if (rhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(rhs.value.ptr);
 }
 
 void OR(bcpu* cpu)
 {
     if (!cpu) return;
 
-    baranium_compiled_variable val0 = {0,{0},0};
-    baranium_compiled_variable val1 = {0,{0},0};
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &val0);
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &val1);
+    baranium_compiled_variable rhs = {0}, lhs = {0};
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &rhs);
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &lhs);
 
-    baranium_compiled_variable_combine(&val0, &val1, BARANIUM_VARIABLE_OPERATION_OR, val0.type);
+    baranium_compiled_variable_combine(&lhs, &rhs, BARANIUM_VARIABLE_OPERATION_OR, lhs.type);
 
-    baranium_compiled_variable_push_to_stack(cpu, &val0);
-    if (val1.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(val1.value.ptr);
-    if (val0.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(val0.value.ptr);
+    baranium_compiled_variable_push_to_stack(cpu, &lhs);
+    if (lhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(lhs.value.ptr);
+    if (rhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(rhs.value.ptr);
 }
 
 void XOR(bcpu* cpu)
 {
     if (!cpu) return;
 
-    baranium_compiled_variable val0 = {0,{0},0};
-    baranium_compiled_variable val1 = {0,{0},0};
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &val0);
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &val1);
+    baranium_compiled_variable rhs = {0}, lhs = {0};
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &rhs);
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &lhs);
 
-    baranium_compiled_variable_combine(&val0, &val1, BARANIUM_VARIABLE_OPERATION_XOR, val0.type);
+    baranium_compiled_variable_combine(&lhs, &rhs, BARANIUM_VARIABLE_OPERATION_XOR, lhs.type);
 
-    baranium_compiled_variable_push_to_stack(cpu, &val0);
-    if (val1.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(val1.value.ptr);
-    if (val0.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(val0.value.ptr);
+    baranium_compiled_variable_push_to_stack(cpu, &lhs);
+    if (lhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(lhs.value.ptr);
+    if (rhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(rhs.value.ptr);
 }
 
 void SHFTL(bcpu* cpu)
 {
     if (!cpu) return;
 
-    baranium_compiled_variable val0 = {0,{0},0};
-    baranium_compiled_variable val1 = {0,{0},0};
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &val0);
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &val1);
+    baranium_compiled_variable rhs = {0}, lhs = {0};
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &rhs);
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &lhs);
 
-    baranium_compiled_variable_combine(&val0, &val1, BARANIUM_VARIABLE_OPERATION_SHFTL, val0.type);
+    baranium_compiled_variable_combine(&lhs, &rhs, BARANIUM_VARIABLE_OPERATION_SHFTL, lhs.type);
 
-    baranium_compiled_variable_push_to_stack(cpu, &val0);
-    if (val1.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(val1.value.ptr);
-    if (val0.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(val0.value.ptr);
+    baranium_compiled_variable_push_to_stack(cpu, &lhs);
+    if (lhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(lhs.value.ptr);
+    if (rhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(rhs.value.ptr);
 }
 
 void SHFTR(bcpu* cpu)
 {
     if (!cpu) return;
 
-    baranium_compiled_variable val0 = {0,{0},0};
-    baranium_compiled_variable val1 = {0,{0},0};
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &val0);
-    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &val1);
+    baranium_compiled_variable rhs = {0};
+    baranium_compiled_variable lhs = {0};
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &rhs);
+    baranium_compiled_variable_pop_from_stack_into_variable(cpu, &lhs);
 
-    baranium_compiled_variable_combine(&val0, &val1, BARANIUM_VARIABLE_OPERATION_SHFTR, val0.type);
+    baranium_compiled_variable_combine(&lhs, &rhs, BARANIUM_VARIABLE_OPERATION_SHFTR, lhs.type);
 
-    baranium_compiled_variable_push_to_stack(cpu, &val0);
-    if (val1.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(val1.value.ptr);
-    if (val0.type == BARANIUM_VARIABLE_TYPE_STRING)
-        free(val0.value.ptr);
+    baranium_compiled_variable_push_to_stack(cpu, &lhs);
+    if (lhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(lhs.value.ptr);
+    if (rhs.type == BARANIUM_VARIABLE_TYPE_STRING)
+        free(rhs.value.ptr);
 }
 
 void CMP(bcpu* cpu)
@@ -534,8 +525,8 @@ void CMP(bcpu* cpu)
 
     uint8_t operation = cpu->fetch(cpu, 8);
 
-    baranium_compiled_variable val1 = {0,{0}, 0};
-    baranium_compiled_variable val0 = {0,{0}, 0};
+    baranium_compiled_variable val1 = {0};
+    baranium_compiled_variable val0 = {0};
     baranium_compiled_variable_pop_from_stack_into_variable(cpu, &val1);
     baranium_compiled_variable_pop_from_stack_into_variable(cpu, &val0);
 
@@ -547,9 +538,10 @@ void CMP(bcpu* cpu)
         baranium_compiled_variable_convert_to_type(&val1, BARANIUM_VARIABLE_TYPE_STRING);
         char* value1 = (char*)val1.value.ptr;
 
-        if (operation != CMP_EQUAL || operation == CMP_NOTEQUAL)
+        if (operation != CMP_EQUAL && operation != CMP_NOTEQUAL)
         {
-            LOGWARNING("comparing '%s' and '%s' for something that is not == or !=, WTF ARE YOU DOING, ima just default to result 0 just for the operation to still succeed but i highly suggest checking your code please" );
+            LOGWARNING("comparing '%s' and '%s' for something that is not == or !=, WTF ARE YOU DOING, ima just default to result 0 just for the operation to still succeed but i highly suggest checking your code please", value0, value1);
+            cpu->cv = 0;
         }
 
         if (operation == CMP_EQUAL)
@@ -559,7 +551,7 @@ void CMP(bcpu* cpu)
         }
         if (operation == CMP_NOTEQUAL)
         {
-            cpu->cv = (strcmp(value0, value1) == 0) ? 1 : 0;
+            cpu->cv = (strcmp(value0, value1) != 0) ? 1 : 0;
             LOGDEBUG("comparing '%s' and '%s' for CMP_NOTEQUAL", value0, value1);
         }
     }
@@ -711,9 +703,12 @@ void SET(bcpu* cpu)
         cpu->kill_triggered = 1;
         return;
     }
-    baranium_variable* var = entry->variable;
 
-    if (var->size != size)
+    size_t varSize = entry->isVariable ? entry->variable->size : entry->field->size;
+    baranium_variable_type_t varType = entry->isVariable ? entry->variable->type : entry->field->type;
+    baranium_value_t* varValue = entry->isVariable ? &entry->variable->value : &entry->field->value;
+
+    if (varSize != size)
     {
         bstack_push(cpu->stack, BARANIUM_ERROR_VAR_WRONG_SIZE);
         cpu->flags.FORCED_KILL = 1;
@@ -721,9 +716,9 @@ void SET(bcpu* cpu)
         return;
     }
 
-    uint8_t* varData = (uint8_t*)&var->value.num64;
-    if (var->type == BARANIUM_VARIABLE_TYPE_STRING)
-        varData = var->value.ptr;
+    uint8_t* varData = (uint8_t*)&varValue->num64;
+    if (varType == BARANIUM_VARIABLE_TYPE_STRING)
+        varData = varValue->ptr;
 
     for (size_t i = 0; i < size; i++)
     {

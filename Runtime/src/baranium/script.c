@@ -40,17 +40,13 @@ void baranium_script_dynadd_var_or_field(baranium_script_section* section)
         return;
     }
 
-    baranium_value_t val = {0};
+    baranium_value_t* val = isField ? &entry->field->value : &entry->variable->value;
     void* dataPtr = NULL;
-    if (isField)
-        val = entry->field->value;
-    else
-        val = entry->variable->value;
 
     if (type == BARANIUM_VARIABLE_TYPE_STRING)
-        dataPtr = val.ptr;
+        dataPtr = val->ptr;
     else
-        dataPtr = &val.num64;
+        dataPtr = &val->num64;
 
     if (!dataPtr)
     {
