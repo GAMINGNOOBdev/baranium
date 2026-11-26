@@ -72,6 +72,13 @@ int main(int argc, const char* argv[])
         }
 
         args = operation->handle(&args);
+
+        // don't continue with the next operation if this one failed, e.g. running a program that couldn't be built
+        if (project_manager_status != 0)
+        {
+            LOGERROR("Operation '%s' failed with code %d", operation->name, project_manager_status);
+            return project_manager_status;
+        }
     }
 
     return 0;

@@ -2,6 +2,7 @@
 #include <baranium/logging.h>
 #include <operations.h>
 #include <commands.h>
+#include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <toml.h>
@@ -20,24 +21,44 @@ cmd_args_t cmd_create(cmd_args_t* userparam)
     {
         LOGERROR("No project name given for `create` command");
         LOGINFO("Missing arguments: <project name> [path]");
-        return EMPTY_CMD_ARGS;
+        return project_manager_operation_failed();
     }
 
     const char* project_name = args.values[0];
     const char* target = args.count > 1 ? args.values[1] : project_name;
-    FILE* toml_file = fopen(stringf("%s/barproject.toml", target), "r");
+    if (!is_valid_value(project_name) || project_name[0] == 0 || strchr(project_name, '/') != NULL || strchr(project_name, OS_DELIMITER) != NULL)
+    {
+        LOGERROR("Invalid project name '%s', use the second argument to specify a path", project_name);
+        return project_manager_operation_failed();
+    }
+
+    size_t length = strlen(target) + sizeof("/barproject.toml");
+    char* project_file = malloc(length);
+    char* source_directory = malloc(length);
+    snprintf(project_file, length, "%s/barproject.toml", target);
+    snprintf(source_directory, length, "%s/src", target);
+
+    FILE* toml_file = fopen(project_file, "r");
     if (toml_file != NULL)
     {
         fclose(toml_file);
         LOGERROR("Already existing project file in '%s', can't create project", target);
-        return EMPTY_CMD_ARGS;
+        goto failed;
     }
 
-    char* cwd = get_current_working_directory();
-    if (!baranium_file_util_directory_exists(stringf("%s/%s", cwd, target)))
-        baranium_file_util_create_directory(stringf("%s/%s", cwd, target));
+    if (!create_directories(source_directory))
+    {
+        LOGERROR("Cannot create directory '%s'", source_directory);
+        goto failed;
+    }
 
-    toml_file = fopen(stringf("%s/%s/barproject.toml", cwd, target), "wb+");
+    toml_file = fopen(project_file, "wb+");
+    if (toml_file == NULL)
+    {
+        LOGERROR("Cannot create project file '%s'", project_file);
+        goto failed;
+    }
+
     toml_section cfg = TOML_SECTION_EMPTY;
     toml_section_add_section(&cfg, "libraries");
     toml_section_add_section(&cfg, "defines");
@@ -48,8 +69,13 @@ cmd_args_t cmd_create(cmd_args_t* userparam)
     toml_section_dispose(&cfg);
     fclose(toml_file);
 
-    baranium_file_util_create_directory(stringf("%s/%s/src", cwd, target));
-
     LOGINFO("Successfully created project '%s' at '%s'", project_name, target);
+    free(project_file);
+    free(source_directory);
     return EMPTY_CMD_ARGS; // realistically nothing else should be after creating a project since the user is literally not inside the just now created project
+
+failed:
+    free(project_file);
+    free(source_directory);
+    return project_manager_operation_failed();
 }

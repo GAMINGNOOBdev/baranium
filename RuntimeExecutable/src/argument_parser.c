@@ -63,6 +63,9 @@ void argument_list_add(argument_list_t* obj, argument_t arg)
     argument_t* tmparg = get_matching_argument(obj, arg.name);
     if (tmparg != NULL)
     {
+        if (arg.values == NULL)
+            return;
+
         tmparg->values = realloc(tmparg->values, sizeof(const char*)*tmparg->value_count+1);
         tmparg->values[tmparg->value_count] = arg.values[0];
         tmparg->value_count++;
@@ -127,7 +130,7 @@ argument_t* get_matching_argument(argument_list_t* list, const char* name)
         argument_t arg = list->data[i];
         if (arg.name == NULL)
             continue;
-        
+
         if (strcmp(name, arg.name) == 0)
             return &list->data[i];
 

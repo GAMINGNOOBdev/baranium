@@ -26,6 +26,14 @@ typedef struct project_manager_operation
  */
 project_manager_operation* project_manager_operation_get(const char* name);
 
+/**
+ * @brief Mark the current operation as failed
+ *
+ * @returns Empty arguments
+ */
+cmd_args_t project_manager_operation_failed(void);
+
+extern int project_manager_status;
 extern int project_manager_operation_count;
 extern project_manager_operation project_manager_operations[];
 

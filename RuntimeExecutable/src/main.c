@@ -7,6 +7,7 @@
 #include <baranium/runtime.h>
 #include <baranium/script.h>
 #include <argument_parser.h>
+#include <baranium/bcpu.h>
 #include <string.h>
 #include <stdio.h>
 
@@ -140,6 +141,14 @@ int main(int argc, const char** argv)
     index_t mainIndex = baranium_script_get_id_of(script, "main");
 
     baranium_function* main = baranium_script_get_function_by_id(script, mainIndex);
+    if (main == NULL || main->parameter_count != 0)
+    {
+        log_enable_stdout(1);
+        LOGERROR(main == NULL ? "No main function found, terminating..." : "The main function must not have any parameters, terminating...");
+        baranium_function_dispose(main);
+        exit_code = -2;
+        goto end;
+    }
     baranium_function_call_data_t args = {
         .data = (baranium_value_t[]){
             (baranium_value_t){.str=""}
@@ -151,6 +160,8 @@ int main(int argc, const char** argv)
     };
     baranium_function_call(main, args);
     exit_code = main->return_data.value.snum32;
+    if (runtime->cpu->flags.FORCED_KILL) // there is no return value after a runtime error
+            exit_code = -3;
     baranium_function_dispose(main);
 
 end:

@@ -2,6 +2,7 @@
 #include <commands.h>
 #include <string.h>
 
+int project_manager_status = 0;
 int project_manager_operation_count = 8;
 project_manager_operation project_manager_operations[] =
 {
@@ -14,6 +15,14 @@ project_manager_operation project_manager_operations[] =
     {.name = "library", .description = "Configure libraries", .handle = cmd_library},
     {.name = "help", .description = "Show help dialogue", .handle = cmd_help},
 };
+
+cmd_args_t project_manager_operation_failed(void)
+{
+    if (project_manager_status == 0)
+        project_manager_status = 1;
+
+    return EMPTY_CMD_ARGS;
+}
 
 project_manager_operation* project_manager_operation_get(const char* name)
 {

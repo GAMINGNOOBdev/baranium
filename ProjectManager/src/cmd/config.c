@@ -49,14 +49,16 @@ cmd_args_t toml_handle_value_option_pair(struct toml_property_pair pair, cmd_arg
     if (type != pair.type)
     {
         LOGERROR("Invalid value type for '%s', expected %s, got %s", pair.name, toml_property_value_type_as_string(pair.type), toml_property_value_type_as_string(type));
-        return EMPTY_CMD_ARGS;
+        return project_manager_operation_failed();
+    }
+    if (!is_valid_value(value))
+    {
+        LOGERROR("Invalid value for '%s', it must not have multiple lines", pair.name);
+        return project_manager_operation_failed();
     }
 
     if (property == NULL)
         property = toml_section_add_property(config, stringf("build.%s", pair.name));
-
-    endargs.count--;
-    endargs.values++;
 
     toml_property_set_value_from_string(property, value);
     char* valuestr = (char*)get_property_value_string(property);
@@ -91,10 +93,16 @@ cmd_args_t toml_handle_array_option_pair(struct toml_property_pair pair, cmd_arg
         return endargs;
     }
 
-    if (params.count != 2)
+    if (params.count < 2)
     {
         LOGERROR("No parameters specified for command '%s'", command);
-        return EMPTY_CMD_ARGS;
+        return project_manager_operation_failed();
+    }
+
+    if (property != NULL && property->type != TOML_PROPERTY_TYPE_ARRAY)
+    {
+        LOGERROR("'%s' is not a list, use 'default' to reset it", pair.name);
+        return project_manager_operation_failed();
     }
 
     if (property == NULL)
@@ -106,8 +114,14 @@ cmd_args_t toml_handle_array_option_pair(struct toml_property_pair pair, cmd_arg
     const char* value = params.values[1];
     if (strcmp(command, "add") == 0)
     {
+        if (!is_valid_value(value))
+        {
+            LOGERROR("Invalid value for '%s', it must not have multiple lines", pair.name);
+            return project_manager_operation_failed();
+        }
+
         toml_property tmp = TOML_PROPERTY_EMPTY;
-        toml_property_set_value_from_string(&tmp, value);
+        toml_property_set_string(&tmp, value);
         toml_property_array_add(property, &tmp);
         toml_property_dispose(&tmp);
         LOGINFO("Successfully added '%s' to %s", value, pair.name);
@@ -121,7 +135,7 @@ cmd_args_t toml_handle_array_option_pair(struct toml_property_pair pair, cmd_arg
         if (toml_estimate_value_type(value) != TOML_PROPERTY_TYPE_INT)
         {
             LOGERROR("Expected integer index for 'remove' command");
-            return EMPTY_CMD_ARGS;
+            return project_manager_operation_failed();
         }
 
         char* tmp;
@@ -129,7 +143,7 @@ cmd_args_t toml_handle_array_option_pair(struct toml_property_pair pair, cmd_arg
         if (index < 0 || index >= property->arrayLength)
         {
             LOGERROR("Index %d is not in range for %s", index, pair.name);
-            return EMPTY_CMD_ARGS;
+            return project_manager_operation_failed();
         }
 
         toml_property_array_remove(property, index);
@@ -141,7 +155,7 @@ cmd_args_t toml_handle_array_option_pair(struct toml_property_pair pair, cmd_arg
     }
 
     LOGERROR("Invalid command %s for property %s of type %s", command, pair.name, toml_property_value_type_as_string(pair.type));
-    return EMPTY_CMD_ARGS;
+    return project_manager_operation_failed();
 }
 
 static struct toml_property_pair toml_properties[] = {
@@ -169,7 +183,7 @@ cmd_args_t cmd_config(cmd_args_t* userparam)
 
         LOGINFO("Current configs:");
         toml_section* build_section = toml_section_get_section(&cfg, "build");
-        for (size_t i = 0; i < build_section->propertyCount; i++)
+        for (size_t i = 0; build_section != NULL && i < build_section->propertyCount; i++)
         {
             const char* value = get_property_value_string(&build_section->properties[i]);
             LOGINFO("build.%s = %s", build_section->properties[i].name, value);
@@ -196,14 +210,14 @@ cmd_args_t cmd_config(cmd_args_t* userparam)
         LOGINFO("Valid config options:");
         for (size_t i = 0; i < sizeof(toml_properties) / sizeof(struct toml_property_pair); i++)
             LOGINFO("\t%s - %s\t%s", toml_properties[i].name, toml_property_value_type_as_string(toml_properties[i].type), toml_properties[i].description);
-        return EMPTY_CMD_ARGS;
+        return project_manager_operation_failed();
     }
 
     toml_section cfg = TOML_SECTION_EMPTY;
     if (!open_project_file(&cfg))
     {
         LOGERROR("Cannot find project file in current directory");
-        return EMPTY_CMD_ARGS;
+        return project_manager_operation_failed();
     }
 
     cmd_args_t params = {
@@ -212,7 +226,11 @@ cmd_args_t cmd_config(cmd_args_t* userparam)
     };
     cmd_args_t endargs = toml_properties[index].handle(toml_properties[index], params, &cfg);
 
-    save_project_file(&cfg);
+    if (project_manager_status == 0 && !save_project_file(&cfg))
+    {
+        LOGERROR("Cannot save project file");
+        endargs = project_manager_operation_failed();
+    }
     toml_section_dispose(&cfg);
 
     return endargs;

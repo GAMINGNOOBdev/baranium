@@ -297,6 +297,7 @@ int main(const int argc, const char** argv)
         if (inputFile == NULL)
         {
             LOGERROR("Error: file '%s' doesn't exist", filename);
+            context->error_occurred = 1;
             continue;
         }
         LOGINFO("Compiling file '%s'...", filename);
@@ -312,12 +313,13 @@ int main(const int argc, const char** argv)
     ////////////////////////////////////////
 
     baranium_compiler_context_compile(context, output, is_library);
+    int exit_code = context->error_occurred;
     baranium_compiler_context_dispose(context);
 
     argument_parser_dispose(&parser);
     fclose(logOutput);
 
-    return 0;
+    return exit_code;
 }
 
 void print_usage(void)

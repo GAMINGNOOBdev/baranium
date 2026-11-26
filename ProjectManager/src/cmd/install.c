@@ -1,9 +1,11 @@
+#include <baranium/string_util.h>
 #include <baranium/file_util.h>
 #include <baranium/logging.h>
 #include <operations.h>
 #include <commands.h>
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <toml.h>
 #include <util.h>
 
@@ -13,20 +15,55 @@
 #   define OS_DELIMITER '/'
 #endif
 
-int cmd_install_status = 0;
-const char* cmd_install_output_path;
-const char* cmd_install_output_target_path;
-void cmd_install_copy_file(const char* path)
+static char* cmd_install_join_path(const char* directory, const char* file)
 {
-    if (cmd_install_status != 0)
-        return;
+    size_t length = strlen(directory) + strlen(file) + 2;
+    char* result = malloc(length);
+    snprintf(result, length, "%s%c%s", directory, OS_DELIMITER, file);
+    return result;
+}
 
-    const char* input = strdup(stringf("%s%c%s", cmd_install_output_path, OS_DELIMITER, path));
-    const char* output = strdup(stringf("%s%c%s", cmd_install_output_target_path, OS_DELIMITER, path));
-    cmd_install_status = copy(input, output);
+static int cmd_install_copy_file(const char* source_directory, const char* target_directory, const char* path)
+{
+    char* input = cmd_install_join_path(source_directory, path);
+    char* output = cmd_install_join_path(target_directory, path);
     LOGINFO("Copying file '%s' to '%s'", input, output);
-    free((void*)input);
-    free((void*)output);
+
+    int status = create_parent_directories(output) ? copy(input, output) : 1;
+    if (status == -1)
+        LOGERROR("Cannot read file '%s'", input);
+    else if (status != 0)
+        LOGERROR("Cannot create output file '%s'", output);
+
+    free(input);
+    free(output);
+    return status == 0;
+}
+
+static int cmd_install_copy_library(const char* project_name, const char* source_directory, const char* target_directory)
+{
+    char* library = cmd_install_join_path(source_directory, project_name);
+    FILE* file = fopen(library, "rb");
+    free(library);
+    if (file == NULL)
+    {
+        LOGERROR("Cannot find built files for library '%s' in '%s', it has to be built first", project_name, source_directory);
+        return 0;
+    }
+    fclose(file);
+
+    if (!create_directories(target_directory))
+    {
+        LOGERROR("Cannot create directory '%s'", target_directory);
+        return 0;
+    }
+
+    baranium_string_list files = baranium_file_util_get_directory_contents(source_directory, BARANIUM_FILE_UTIL_FILTER_MASK_ALL_FILES);
+    int success = 1;
+    for (size_t i = 0; success && i < files.count; i++)
+        success = cmd_install_copy_file(source_directory, target_directory, files.strings[i]);
+    baranium_string_list_dispose(&files);
+    return success;
 }
 
 cmd_args_t cmd_install(cmd_args_t* userparam)
@@ -36,53 +73,40 @@ cmd_args_t cmd_install(cmd_args_t* userparam)
     if (!open_project_file(&cfg))
     {
         LOGERROR("Cannot find project file in current directory");
-        return EMPTY_CMD_ARGS;
+        return project_manager_operation_failed();
     }
 
-    toml_property* property = toml_section_get(&cfg, "build.library");
-    int is_library = (property ? (property->value.boolValue ? 1 : 0) : 0);
-    property = toml_section_get(&cfg, "build.project_name");
-    if (property == NULL)
+    const char* project_name = NULL;
+    const char* output_directory = NULL;
+    int is_library = 0;
+    if (!get_project_name(&cfg, &project_name) || !get_project_is_library(&cfg, &is_library) ||
+        !get_string_property(&cfg, "build.output", "bin", &output_directory))
     {
-        LOGERROR("Invalid project file, could not find 'build.project_name' config property");
         toml_section_dispose(&cfg);
-
-        return EMPTY_CMD_ARGS;
+        return project_manager_operation_failed();
     }
-    const char* project_name = property->value.stringValue;
 
     if (!is_library)
     {
-        LOGWARNING("Project '%s' is not a library, skipping installation.", property->value.stringValue);
+        LOGWARNING("Project '%s' is not a library, skipping installation.", project_name);
         toml_section_dispose(&cfg);
-
         return args;
     }
 
-    cmd_install_output_path = "bin";
-    property = toml_section_get(&cfg, "build.output");
-    if (property)
-        cmd_install_output_path = property->value.stringValue;
+    char* target_directory = get_library_install_directory();
+    if (target_directory == NULL)
+    {
+        LOGERROR("Cannot find the directory libraries are installed to");
+        toml_section_dispose(&cfg);
+        return project_manager_operation_failed();
+    }
 
-    char* execname_dirname = (char*)executablename+strlen(executablename)-1;
-    for (; *execname_dirname != OS_DELIMITER; execname_dirname--); // first one is to remove the executable name
-    execname_dirname--;
-    for (; *execname_dirname != OS_DELIMITER; execname_dirname--); // second one to remove the directory name (should always be bin)
-    execname_dirname[0] = 0;
-    cmd_install_output_target_path = strdup(stringf("%s%clib", executablename, OS_DELIMITER));
-    execname_dirname[0] = OS_DELIMITER;
+    if (cmd_install_copy_library(project_name, output_directory, target_directory))
+        LOGINFO("successfully installed library '%s' to '%s'", project_name, target_directory);
+    else
+        args = project_manager_operation_failed();
 
-    if (!baranium_file_util_directory_exists(cmd_install_output_target_path))
-        baranium_file_util_create_directory(cmd_install_output_target_path);
-    baranium_file_util_iterate_directory(cmd_install_output_path, BARANIUM_FILE_UTIL_FILTER_MASK_ALL_FILES, cmd_install_copy_file);
-    if (cmd_install_status == 0)
-        LOGINFO("successfully installed library '%s' to '%s'", project_name, cmd_install_output_target_path);
-    else if (cmd_install_status == 1)
-        LOGERROR("cannot create output files for library '%s' at '%s'", project_name, cmd_install_output_target_path);
-    else if (cmd_install_status == -1)
-        LOGERROR("cannot find built files for library '%s'", project_name);
-
-    free((void*)cmd_install_output_target_path);
+    free(target_directory);
     toml_section_dispose(&cfg);
     return args;
 }

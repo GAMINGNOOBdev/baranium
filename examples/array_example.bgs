@@ -1,0 +1,25 @@
++include stdio, debugging
+
+define main() = int
+{
+    int[] integers = { 1, 2, 3, 4, 5, 6, };
+
+    print("array length: " + integers.length);
+
+    #foreach ( index,value in integers )
+    #    print("value: " + value);
+
+    for (int i = 0; i < integers.length; i++)
+        integers[i] *= 10;
+
+    return 0;
+}
+
+define print_int_array(int[] array) = void
+{
+    if (array == null || array.length == 0)
+        return;
+
+    for (int i = 0; i < array.length; i++)
+        print("value at " + i + ": '" + array[i] + "'");
+}
