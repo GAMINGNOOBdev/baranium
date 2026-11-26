@@ -51,6 +51,7 @@
 - added (currently non functional) array example
 
 ## Fixes
+- GLOBAL VARIABLES GET INITIALIZED EVEN WITH EXTENSIONS NOW
 - improved project manager command daisy-chaining
 - automatic lib updates on build
 - fixed config parsing
