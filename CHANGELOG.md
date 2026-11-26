@@ -44,3 +44,15 @@
 - actually working arithmetics and token parsing (yea fr this time.)
 - compiler works
 - arrays dont yet so pls gimme a bit
+
+## v2026.11.26
+
+## Additions
+- added (currently non functional) array example
+
+## Fixes
+- improved project manager command daisy-chaining
+- automatic lib updates on build
+- fixed config parsing
+- better exit fail codes for all
+- removed unused/scrapped %% array length operator

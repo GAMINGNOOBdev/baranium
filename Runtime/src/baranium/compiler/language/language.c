@@ -67,7 +67,6 @@ baranium_special_operator baranium_special_operators[] = {
     {"&=",   BARANIUM_SOURCE_TOKEN_TYPE_ANDEQUAL},
     {"|=",   BARANIUM_SOURCE_TOKEN_TYPE_OREQUAL},
     {"^=",   BARANIUM_SOURCE_TOKEN_TYPE_XOREQUAL},
-    {"%%",   BARANIUM_SOURCE_TOKEN_TYPE_MODMOD},
     {"&&",   BARANIUM_SOURCE_TOKEN_TYPE_ANDAND},
     {"||",   BARANIUM_SOURCE_TOKEN_TYPE_OROR},
     {"--",   BARANIUM_SOURCE_TOKEN_TYPE_MINUSMINUS},

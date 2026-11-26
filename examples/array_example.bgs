@@ -12,6 +12,8 @@ define main() = int
     for (int i = 0; i < integers.length; i++)
         integers[i] *= 10;
 
+    print_int_array(integers);
+
     return 0;
 }
 

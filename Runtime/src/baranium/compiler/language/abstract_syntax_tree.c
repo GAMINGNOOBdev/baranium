@@ -317,34 +317,6 @@ baranium_abstract_syntax_tree_node* baranium_ast_indecrement_operator_parser(bar
     return result;
 }
 
-baranium_abstract_syntax_tree_node* baranium_ast_array_length_operator_parser(baranium_source_token_list* tokens, baranium_abstract_syntax_tree_node* _, power_t __)
-{
-    baranium_abstract_syntax_tree_node* result = (baranium_abstract_syntax_tree_node*)malloc(sizeof(baranium_abstract_syntax_tree_node));
-    if (result == NULL)
-        return NULL;
-    memset(result, 0, sizeof(baranium_abstract_syntax_tree_node));
-    result->contents = *baranium_source_token_list_current(tokens);
-    baranium_source_token_type_t type;
-    result->operation = baranium_abstract_syntax_tree_get_operation_index(result->contents, &type, &result->special_char);
-    result->left = (baranium_abstract_syntax_tree_node*)malloc(sizeof(baranium_abstract_syntax_tree_node));
-    if (result->left == NULL)
-        return NULL;
-    memset(result->left, 0, sizeof(baranium_abstract_syntax_tree_node));
-    result->left->contents = *baranium_source_token_list_next(tokens);
-    result->left->operation = baranium_abstract_syntax_tree_get_operation_index(result->left->contents, &type, &result->left->special_char);
-
-    if (result->left->contents.type != BARANIUM_SOURCE_TOKEN_TYPE_TEXT)
-    {
-        LOGERROR("Line %d: Invalid assignment, expected variable name, got '%s'", result->left->contents.line_number, result->left->contents.contents);
-        baranium_compiler_context* ctx = baranium_get_compiler_context();
-        if (ctx)
-            ctx->error_occurred = 1;
-        return NULL;
-    }
-
-    return result;
-}
-
 baranium_abstract_syntax_tree_node* baranium_ast_parenthesis_order_parser(baranium_source_token_list* tokens, baranium_abstract_syntax_tree_node* _, power_t __)
 {
     baranium_abstract_syntax_tree_node* result = baranium_abstract_syntax_tree_parse_tokens(tokens, BARANIUM_BINDING_POWER_NONE);
@@ -685,11 +657,6 @@ void baranium_abstract_syntax_tree_init(void)
 
     baranium_abstract_syntax_tree_register_prefix(BARANIUM_SOURCE_TOKEN_TYPE_PLUSPLUS, baranium_ast_indecrement_operator_parser);
     baranium_abstract_syntax_tree_register_prefix(BARANIUM_SOURCE_TOKEN_TYPE_MINUSMINUS, baranium_ast_indecrement_operator_parser);
-
-    //////////////////////////////
-    /// Array length operation ///
-    //////////////////////////////
-    baranium_abstract_syntax_tree_register_prefix(BARANIUM_SOURCE_TOKEN_TYPE_MODMOD, baranium_ast_array_length_operator_parser);
 
     /////////////////////////////////
     /// Parenthesis order reading ///
