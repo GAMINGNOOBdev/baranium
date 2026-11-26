@@ -303,14 +303,23 @@ baranium_compiler baranium_compiler_predict_code_size_condition(baranium_compile
     return c;
 }
 
-const char* baranium_compiler_get_global_initial_value(baranium_expression_token* init, const char* name)
+static uint8_t baranium_compiler_is_initial_value_missing(baranium_expression_token* init)
 {
     if (init == NULL || init->ast == NULL)
+        return 0;
+
+    return init->ast->contents.type != BARANIUM_SOURCE_TOKEN_TYPE_EQUALSIGN || init->ast->right == NULL;
+}
+
+
+
+static const char* baranium_compiler_get_constant_initial_value(baranium_expression_token* init, uint8_t* isConstant)
+{
+    *isConstant;
+    if (init == NULL || init->ast == NULL || baranium_compiler_is_initial_value_missing(init))
         return NULL;
 
     baranium_abstract_syntax_tree_node* value = init->ast->right;
-    if (init->ast->contents.type != BARANIUM_SOURCE_TOKEN_TYPE_EQUALSIGN || value == NULL)
-        goto notConstant;
 
     baranium_source_token token = value->contents;
     if (value->left == NULL && value->right == NULL && value->sub_nodes.count == 0)
@@ -348,12 +357,62 @@ const char* baranium_compiler_get_global_initial_value(baranium_expression_token
         return negative;
     }
 
-notConstant:
-    LOGERROR("Line %d: Initial value of global '%s' has to be a constant literal", init->line_number, name);
-    baranium_compiler_context* ctx = baranium_get_compiler_context();
-    if (ctx)
-        ctx->error_occurred = 1;
+    *isConstant = 0;
     return NULL;
+}
+
+const char* baranium_compiler_get_global_initial_value(baranium_expression_token* init, const char* name)
+{
+    if (baranium_compiler_is_initial_value_missing(init))
+    {
+        LOGERROR("Line %d: Missing initial value of global '%s'", init->line_number, name);
+        baranium_compiler_context* ctx = baranium_get_compiler_context();
+        if (ctx)
+            ctx->error_occurred = 1;
+        return NULL;
+    }
+
+    uint8_t isConstant;
+    return baranium_compiler_get_constant_initial_value(init, &isConstant); // non-constant ones keep the type's default value until `.init` ran
+}
+
+static void baranium_compiler_write_init_function(baranium_compiler* compiler, baranium_token_list* tokens, FILE* file)
+{
+    baranium_compiler_code_builder_clear(compiler);
+    baranium_symbol_table_clear(&compiler->local_table);
+
+    for (size_t i = 0; i < tokens->count; i++)
+    {
+        baranium_token* token = tokens->data[i];
+        baranium_expression_token* init = NULL;
+        if (token->type == BARANIUM_TOKEN_TYPE_VARIABLE)
+            init = &((baranium_variable_token*)token)->init_expression;
+        else if (token->type == BARANIUM_TOKEN_TYPE_FIELD)
+            init = &((baranium_field_token*)token)->init_expression;
+
+        if (init == NULL || init->ast == NULL)
+            continue;
+
+        uint8_t isConstant;
+        baranium_compiler_get_constant_initial_value(init, &isConstant);
+        if (!isConstant)
+            baranium_compiler_compile_expression(compiler, init);
+    }
+    baranium_compiler_code_builder_RET(compiler);
+
+    uint8_t type = (uint8_t)BARANIUM_SCRIPT_SECTION_TYPE_FUNCTIONS;
+    index_t id = BARANIUM_INIT_FUNCTION_ID;
+    uint64_t dataSize = 2 + compiler->code_length;
+    uint8_t parameterCount = 0;
+    uint8_t returnType = (uint8_t)BARANIUM_VARIABLE_TYPE_VOID;
+    fwrite(&type, sizeof(uint8_t), 1, file);
+    fwrite(&id, sizeof(index_t), 1, file);
+    fwrite(&dataSize, sizeof(uint64_t), 1, file);
+    fwrite(&parameterCount, sizeof(uint8_t), 1, file);
+    fwrite(&returnType, sizeof(uint8_t), 1, file);
+    fwrite(compiler->code, sizeof(uint8_t), compiler->code_length, file);
+
+    baranium_compiler_code_builder_clear(compiler);
 }
 
 void baranium_compiler_write(baranium_compiler* compiler, baranium_token_list* tokens, FILE* file, uint8_t library)
@@ -455,10 +514,12 @@ void baranium_compiler_write(baranium_compiler* compiler, baranium_token_list* t
             }
         }
 
+        baranium_compiler_write_init_function(compiler, tokens, file);
+
         // update the old section count
         size_t end_pos = ftell(file);
         fseek(file, tokencountposition, SEEK_SET);
-        tmp = tokens->count - uselesssectioncount;
+        tmp = tokens->count - uselesssectioncount + 1; // +1 = .init function
         fwrite(&tmp, sizeof(uint64_t), 1, file);
         fseek(file, end_pos, SEEK_SET);
     }
@@ -604,10 +665,12 @@ void baranium_compiler_write(baranium_compiler* compiler, baranium_token_list* t
             }
         }
 
+        baranium_compiler_write_init_function(compiler, tokens, file);
+
         // update the old section count
         size_t end_pos = ftell(file);
         fseek(file, tokencountposition, SEEK_SET);
-        header.section_count = tokens->count - uselesssectioncount;
+        header.section_count = tokens->count - uselesssectioncount + 1; // again, .init function
         fwrite(&header.section_count, sizeof(uint64_t), 1, file);
         fseek(file, exportcountposition, SEEK_SET);
         fwrite(&header.exports_count, sizeof(uint64_t), 1, file);

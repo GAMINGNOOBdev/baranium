@@ -14,6 +14,7 @@ typedef struct baranium_field
     size_t array_size;
     baranium_value_t value;
     baranium_variable_type_t type;
+    baranium_variable_type_inherits_t type_inherits;
 } baranium_field;
 
 /**

@@ -65,7 +65,7 @@ void baranium_function_call(baranium_function* function, baranium_function_call_
     while (!runtime->cpu->kill_triggered)
         bcpu_tick(runtime->cpu);
 
-    if (function->return_data.type != BARANIUM_VARIABLE_TYPE_VOID && function->return_data.type != BARANIUM_VARIABLE_TYPE_INVALID)
+    if (!runtime->cpu->flags.FORCED_KILL && function->return_data.type != BARANIUM_VARIABLE_TYPE_VOID && function->return_data.type != BARANIUM_VARIABLE_TYPE_INVALID)
     {
         baranium_compiled_variable* returnValue = baranium_compiled_variable_pop_from_stack(runtime->cpu);
         if (data.count == -1)

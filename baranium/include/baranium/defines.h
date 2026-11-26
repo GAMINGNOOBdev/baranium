@@ -118,6 +118,8 @@ typedef struct
 typedef int64_t index_t;
 #define BARANIUM_INVALID_INDEX ((index_t)-1)
 
+#define BARANIUM_INIT_FUNCTION_ID ((index_t)-2)
+
 #ifdef __cplusplus
 }
 #endif

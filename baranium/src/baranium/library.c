@@ -1,13 +1,16 @@
+#include "baranium/defines.h"
 #include <baranium/compiler/compiler_context.h>
 #include <baranium/backend/bfuncmgr.h>
 #include <baranium/backend/bvarmgr.h>
 #include <baranium/backend/varmath.h>
 #include <baranium/callback.h>
 #include <baranium/variable.h>
+#include <baranium/function.h>
 #include <baranium/library.h>
 #include <baranium/logging.h>
 #include <baranium/runtime.h>
 #include <baranium/script.h>
+#include <baranium/bcpu.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <memory.h>
@@ -63,7 +66,10 @@ void baranium_library_load_section(baranium_library* lib, uint64_t index, barani
     uint8_t isFunction = section->type == BARANIUM_SCRIPT_SECTION_TYPE_FIELDS || section->type == BARANIUM_SCRIPT_SECTION_TYPE_VARIABLES ? 0 : 1;
 
     if (isFunction)
-        baranium_function_manager_add(baranium_get_runtime()->function_manager, section->id, NULL, lib);
+    {
+        if (section->id != BARANIUM_INIT_FUNCTION_ID)
+            baranium_function_manager_add(baranium_get_runtime()->function_manager, section->id, NULL, lib);
+    }
     else
         baranium_library_dynadd_var_or_field(section);
 
@@ -217,6 +223,16 @@ baranium_library* baranium_library_load(const char* path)
     // again, only works if a runtime is active
     baranium_library_install_callbacks(library);
 
+    if (runtime_present)
+    {
+        baranium_function* init = baranium_library_get_function_by_id(library, BARANIUM_INIT_FUNCTION_ID);
+        if (init != NULL)
+        {
+            baranium_function_call(init, (baranium_function_call_data_t){.data=NULL,.types=NULL,.count=0});
+            baranium_function_dispose(init);
+        }
+    }
+
     return library;
 }
 
@@ -255,7 +271,7 @@ void baranium_library_dispose(baranium_library* lib)
         for (uint64_t i = 0; i < lib->libheader.section_count; i++)
         {
             baranium_library_section current = lib->sections[i];
-            if (current.type == BARANIUM_SCRIPT_SECTION_TYPE_FUNCTIONS && baranium_get_runtime())
+            if (current.type == BARANIUM_SCRIPT_SECTION_TYPE_FUNCTIONS && current.id != BARANIUM_INIT_FUNCTION_ID && baranium_get_runtime())
                 baranium_function_manager_remove(baranium_get_runtime()->function_manager, current.id);
 
             if (current.data)

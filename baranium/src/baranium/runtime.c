@@ -161,6 +161,10 @@ index_t baranium_get_id_of_name(const char* name)
         char c = name[i];
         identifier = ((identifier << 5) + identifier) + c;
     }
+
+    if ((index_t)identifier == BARANIUM_INIT_FUNCTION_ID)
+        identifier--;
+
     return (index_t)identifier;
 }
 

@@ -7,10 +7,12 @@
 #include <baranium/backend/bfuncmgr.h>
 #include <baranium/backend/bvarmgr.h>
 #include <baranium/variable.h>
+#include <baranium/function.h>
 #include <baranium/runtime.h>
 #include <baranium/defines.h>
 #include <baranium/logging.h>
 #include <baranium/script.h>
+#include <baranium/bcpu.h>
 #include <string.h>
 #include <memory.h>
 #include <stdlib.h>
@@ -67,7 +69,7 @@ void baranium_script_assign_section(baranium_script* script, baranium_script_sec
 
     if (section->type == BARANIUM_SCRIPT_SECTION_TYPE_FIELDS || section->type == BARANIUM_SCRIPT_SECTION_TYPE_VARIABLES)
         baranium_script_dynadd_var_or_field(section);
-    else
+    else if (section->id != BARANIUM_INIT_FUNCTION_ID)
         baranium_function_manager_add(baranium_get_runtime()->function_manager, section->id, script, NULL);
 
     if (script->sections == NULL)
@@ -211,6 +213,20 @@ baranium_script* baranium_open_script(baranium_handle* handle)
         free(dependency);
     }
 
+    baranium_function* init = baranium_script_get_function_by_id(script, BARANIUM_INIT_FUNCTION_ID);
+    if (init != NULL)
+    {
+        baranium_function_call(init, (baranium_function_call_data_t){.data=NULL,.types=NULL,.count=0});
+        baranium_function_dispose(init);
+    }
+
+    if (baranium_get_runtime()->cpu->flags.FORCED_KILL)
+    {
+        LOGERROR("Could not initialize script globals");
+        baranium_close_script(script);
+        return NULL;
+    }
+
     return script;
 }
 
@@ -239,7 +255,7 @@ void baranium_close_script(baranium_script* script)
         for (uint64_t i = 0; i < script->header.section_count; i++)
         {
             baranium_script_section current = script->sections[i];
-            if (current.type == BARANIUM_SCRIPT_SECTION_TYPE_FUNCTIONS)
+            if (current.type == BARANIUM_SCRIPT_SECTION_TYPE_FUNCTIONS && current.id != BARANIUM_INIT_FUNCTION_ID)
                 baranium_function_manager_remove(baranium_get_runtime()->function_manager, current.id);
 
             free(current.data);

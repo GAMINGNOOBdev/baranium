@@ -15,7 +15,7 @@ define squared(float x)
 }
 
 field object my_super_awesome_object = attached;
-field float testFunctionResult = 10;
+field float testFunctionResult = squared(10);
 string super_duper_awesome_shitstorm_object = "yo";
 
 define main()
