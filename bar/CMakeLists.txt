@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.10)
 
 project(bar)
 
-include_directories(../Runtime/include include)
+include_directories(../baranium/include include)
 
 set(barSources
     src/argument_parser.c
